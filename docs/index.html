@@ -23,6 +23,7 @@
         <div class="sidebar-section">Getting Started</div>
         <a href="#quickstart" class="sidebar-link">Quick Start</a>
         <a href="#first-show" class="sidebar-link">Your First Show</a>
+        <a href="#mobile" class="sidebar-link">Mobile App</a>
         <div class="sidebar-section">Interface</div>
         <a href="#interface" class="sidebar-link">Layout</a>
         <a href="#shortcuts" class="sidebar-link">Keyboard Shortcuts</a>
@@ -57,38 +58,38 @@
         <h2 id="quickstart">Quick Start</h2>
         <ol>
             <li>Open <a href="https://webcue.duckers.dev" style="color: var(--green);">webcue.duckers.dev</a> in your browser</li>
-            <li>Click <strong>NEW</strong> to create a new show</li>
-            <li>Click <kbd>+</kbd> or <strong>Import Media</strong> to add cues</li>
-            <li>Select your audio or video file</li>
-            <li>Press <kbd>Space</kbd> or click <strong>GO</strong> to fire</li>
+            <li>Choose <strong>New Show</strong> or open an existing show file</li>
+            <li>Click <kbd>+</kbd> to add a cue, or choose <strong>Import Media</strong> to make cues from several files</li>
+            <li>Choose a cue type, name the cue, and select an audio or video file when needed</li>
+            <li>Click <strong>LOAD</strong> to prepare media; a progress window shows the tracks being prepared</li>
+            <li>Select a cue, then press <kbd>Space</kbd> or click <strong>GO</strong> to fire it</li>
         </ol>
-        <div class="note"><strong>Required:</strong> Before your show, click <strong>LOAD</strong> to prepare all audio/video files. Media cues will not play until loaded.</div>
+        <div class="note"><strong>Before playback:</strong> Use <strong>LOAD</strong> to prepare audio and video cues for GO playback. Preview can play a selected media cue without loading it first.</div>
 
         <h2 id="first-show">Your First Show</h2>
         <ol>
-            <li>Click <strong>NEW</strong> in the header</li>
+            <li>Choose <strong>New Show</strong> on the start screen or in the header</li>
             <li>Click <kbd>+</kbd> to add your first cue</li>
             <li>Enter a name (e.g., "Opening Music")</li>
-            <li>Select your audio file</li>
+            <li>Choose <strong>Audio</strong> as the cue type and select your audio file</li>
             <li>Add more cues with <kbd>+</kbd></li>
             <li>Drag cues to reorder them</li>
-            <li>Click <strong>SAVE</strong> to download your show file</li>
+            <li>Click <strong>Save</strong> to download a show file</li>
         </ol>
 
         <h2 id="interface">Interface Layout</h2>
-        <p><strong>Header (left):</strong> Show name, <strong>GO button</strong> (big, accent-colored), selected cue name + notes</p>
-        <p><strong>Header (right):</strong> Color-coded transport buttons (PREVIEW=orange, LOAD=teal, STOP=red, FADE=yellow, PANIC=dark red), then undo/redo and action buttons</p>
-        <p><strong>Resizable Panels:</strong> Drag the divider between cue list and editor to resize</p>
+        <p><strong>Header:</strong> The show name and file tools sit above a large <strong>GO</strong> button, the selected cue name and description, and a grid of preview and transport controls.</p>
+        <p><strong>Resizable panels:</strong> Drag the divider between the cue list and editor to change the editor width.</p>
         <p><strong>Cue List:</strong> Your cues - shows cue #, type (A/V/W/C/D/G), name, duration, loop indicator, color coding</p>
         <p><strong>Search:</strong> Filter cues by name, notes, or number</p>
         <p><strong>Editor:</strong> Edit selected cue - name, type, file, timing, volume, notes, color, loop, crossfade</p>
-        <p><strong>Footer:</strong> Status (running cue), notes, auto-save indicator, load status, elapsed time, countdown, keyboard hints</p>
+        <p><strong>Footer:</strong> Shows playback status, auto-save and media-load status, elapsed time, countdown, and keyboard hints.</p>
 
         <h2 id="shortcuts">Keyboard Shortcuts</h2>
         <table class="shortcut-table">
             <tr><th>Key</th><th>Action</th></tr>
             <tr><td><kbd>Space</kbd></td><td>GO - Fire selected cue</td></tr>
-            <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>PREVIEW - Preview selected cue</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Space</kbd></td><td>Preview the selected audio or video cue</td></tr>
             <tr><td><kbd>Esc</kbd></td><td>STOP</td></tr>
             <tr><td><kbd>F</kbd></td><td>FADE - Fade out audio</td></tr>
             <tr><td><kbd>Shift</kbd>+<kbd>Esc</kbd></td><td>PANIC - All stop + DMX blackout</td></tr>
@@ -98,6 +99,7 @@
             <tr><td><kbd>Enter</kbd></td><td>Fire selected cue</td></tr>
             <tr><td><kbd>Delete</kbd></td><td>Delete selected cue (with confirmation)</td></tr>
         </table>
+        <p>The Space shortcut can be turned off in Settings. The GO button remains available. Enter fires the selected cue without moving the selection.</p>
 
         <h2 id="go-behavior">GO Behavior</h2>
         <p>When you press GO:</p>
@@ -106,7 +108,7 @@
             <li>Automatically selects the <strong>next cue</strong></li>
             <li>Next GO fires that next cue</li>
         </ol>
-        <p>Audio from previous cues continues playing layered underneath new cues. Use STOP or FADE to silence. Enable <strong>Crossfade</strong> on a cue to fade out previous audio when it fires.</p>
+        <p>Firing a cue does not stop audio that is already playing. Use STOP or FADE to silence it. Enable <strong>Crossfade</strong> on the new cue to fade out the previous audio while the new cue starts.</p>
 
         <h2 id="audio-video">Audio & Video Cues</h2>
         <ul>
@@ -114,65 +116,73 @@
             <li><span class="tag video">V</span> <strong>VIDEO</strong> - Plays video fullscreen</li>
         </ul>
         <p><strong>Volume:</strong> Set 0-100% per cue</p>
-        <p><strong>Fade In/Out:</strong> Duration in seconds</p>
-        <p><strong>Loop:</strong> Check "Loop" in editor to repeat audio/video until stopped</p>
-        <p><strong>Crossfade:</strong> Check "Crossfade" to smoothly fade out previous audio when this cue fires</p>
-        <p><strong>LOAD first:</strong> Click LOAD before your show to pre-load all media for instant playback</p>
+        <p><strong>Fade Out:</strong> The duration is used when you press FADE or when a crossfade fades out the previous audio cue. The editor also has a Fade In field, but fade-in is not currently applied during playback.</p>
+        <p><strong>Loop:</strong> Check "Loop" in the editor to repeat audio or video until you stop playback.</p>
+        <p><strong>Crossfade:</strong> Check "Crossfade" on a cue to fade out the previous audio as the new cue starts.</p>
+        <p><strong>LOAD:</strong> Prepares audio and video files for GO playback. A progress window appears while tracks are prepared; successfully prepared cues show a checkmark in the cue list.</p>
 
         <h2 id="wait">Wait Cue</h2>
         <p><span class="tag wait">W</span> <strong>WAIT</strong> - Pauses for specified duration</p>
-        <p>Duration in seconds - the show waits before auto-advancing (if enabled)</p>
+        <p>Set a duration in seconds. When the wait ends, WebLab fires the next cue if auto-advance is enabled in Settings.</p>
 
         <h2 id="command">Command Cue</h2>
-        <p><span class="tag command">C</span> <strong>COMMAND</strong> - Sends an HTTP request</p>
-        <p>Useful for triggering other software, APIs, or home automation.</p>
+        <p><span class="tag command">C</span> <strong>COMMAND</strong> - Sends an HTTP GET request to the URL entered for the cue.</p>
+        <p>Use it to trigger another service that accepts a request at that address. The browser may not expose the response to WebLab.</p>
         <pre>http://192.168.1.100:8080/trigger</pre>
 
         <h2 id="qlc">QLC+ DMX Cue</h2>
         <p><span class="tag qlc">D</span> <strong>QLC+</strong> - Controls DMX lights via QLC+</p>
         <ol>
-            <li>In QLC+, enable Settings > Network > Enable HTTP Server</li>
-            <li>In WebLab Settings, enter QLC+ URL</li>
+            <li>In QLC+, enable its HTTP server in Settings > Network</li>
+            <li>In WebLab Settings, enter the QLC+ server URL, such as <code>http://localhost:9999</code></li>
             <li>Cue settings: Universe (0-15), Channel (1-512), Values (0-255 comma-separated)</li>
         </ol>
+        <p>WebLab sends DMX data to the QLC+ <code>/dmx</code> endpoint. Use the QLC+ test and blackout controls in Settings to check the connection and output.</p>
         <pre>Universe: 0
 Channel: 1
 Values: 255, 128, 64</pre>
 
         <h2 id="group">Group Cues</h2>
-        <p><span class="tag">G</span> <strong>GROUP</strong> - Fires multiple child cues simultaneously</p>
-        <p>Enter cue numbers (1-indexed, e.g. <code>3,4,5</code>) in the "Group Children" field. When the GROUP cue fires, all children fire at once. Set a <strong>Duration</strong> to auto-advance to the next cue after that many seconds. If duration is 0, auto-advance (if enabled) fires immediately.</p>
+        <p><span class="tag">G</span> <strong>GROUP</strong> - Fires its supported child media and output cues together.</p>
+        <p>Enter cue numbers in the "Group Children" field. Cue numbers start at 1. Set a <strong>Duration</strong> to finish the group after that many seconds. With auto-advance enabled, WebLab then fires the next cue. A group with no duration can advance immediately when auto-advance is enabled.</p>
 
         <h2 id="autoload">Loading Media</h2>
-        <p><strong>Media must be loaded before playback.</strong> Click <strong>LOAD</strong> in the transport bar to prepare all audio/video files:</p>
+        <p>Click <strong>LOAD</strong> in the transport bar to prepare every audio or video cue that has a file:</p>
         <ol>
             <li>Add media cues with audio/video files</li>
-            <li>Click <strong>LOAD</strong> — loaded cues show a green checkmark ✓</li>
-            <li>Cues will not play unless loaded</li>
+            <li>Click <strong>LOAD</strong> and follow progress in the loading window</li>
+            <li>Prepared cues show a checkmark. Use LOAD again if you add or replace media.</li>
         </ol>
-        <div class="note"><strong>Important:</strong> Browser security requires a user gesture (click/tap) before media can load. If LOAD doesn't work, interact with the page first.</div>
+        <div class="note">Importing media files and selecting a file for a cue also show a progress window. Browser media playback still requires user interaction, so prepare the show before the event.</div>
 
         <h2 id="loop">Loop & Crossfade</h2>
-        <p><strong>Loop:</strong> Enable on audio/video cues to repeat playback until manually stopped or the next cue fires.</p>
-        <p><strong>Crossfade:</strong> When enabled on an audio cue, the previously playing audio will fade out while the new one fades in. Configure the fade-out duration on the previous cue.</p>
+        <p><strong>Loop:</strong> Enable on audio or video cues to repeat playback until you stop it.</p>
+        <p><strong>Crossfade:</strong> When enabled on a cue, the previously playing audio fades out as the new cue starts. The fade-out duration comes from the previous audio cue.</p>
 
         <h2 id="preview">Preview</h2>
-        <p>Click <strong>PREVIEW</strong> or press <kbd>Ctrl</kbd>+<kbd>Space</kbd> to play a selected cue without firing the GO chain (doesn't auto-advance or trigger next cues). Useful for sound checks and testing.</p>
+        <p>Click <strong>PREVIEW</strong> or press <kbd>Ctrl</kbd>+<kbd>Space</kbd> to play a selected audio or video cue without advancing the show. Preview does not require LOAD.</p>
+
+        <h2 id="mobile">Mobile App</h2>
+        <p>Open <a href="../mobile.html">the mobile interface</a> on a phone or tablet. It is a simpler cue list with audio and wait cues, file selection, volume control, and GO, STOP, and panic buttons. Use the desktop app for video playback, media preloading, group and command cues, lighting or remote integrations, and the full cue editor.</p>
 
         <h2 id="install">Install / PWA</h2>
-        <p>WebLab is a Progressive Web App. Install it for offline access and a native-like experience:</p>
+        <p>WebLab is a Progressive Web App. Install it for a windowed app experience and access to cached app files:</p>
         <ul>
             <li><strong>Desktop:</strong> Open <a href="https://webcue.duckers.dev">webcue.duckers.dev</a> in Chrome/Edge, click the install icon in the address bar</li>
             <li><strong>Mobile:</strong> Open in Chrome/Safari, tap "Add to Home Screen" from the share menu</li>
-            <li><strong>Local server:</strong> <code>python -m http.server 8000</code> in the project directory, then visit <code>http://localhost:8000</code></li>
         </ul>
-        <p>Once installed, the app works offline with cached assets. Show data is stored in your browser's localStorage.</p>
+        <p>The app files are cached for offline use after WebLab has been opened. External integrations still need their services to be reachable. On desktop, automatic browser saves keep cue details but omit media files; exported show files include the media and can be large. Re-select media after reopening a show from browser storage.</p>
+
+        <h2 id="hosting">Run a local copy</h2>
+        <p>WebCue is a static site and does not need a build step. From the project directory, start a local web server:</p>
+        <pre>python -m http.server 8000</pre>
+        <p>Then open <code>http://localhost:8000</code>. A local server is preferable to opening the HTML file directly because browser features such as service workers require a web origin.</p>
 
         <h2 id="undo">Undo / Redo</h2>
         <p>WebLab tracks up to 50 history states. Use <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo and <kbd>Ctrl</kbd>+<kbd>Y</kbd> to redo changes. The undo/redo buttons in the header show available states.</p>
 
         <h2 id="drag">Drag & Drop Reordering</h2>
-        <p>Drag any cue item up or down in the cue list to reorder. A green border shows the drop target.</p>
+        <p>Drag a cue up or down in the cue list to reorder it. The accent-colored border marks the drop target.</p>
 
         <h2 id="cuenumber">Cue Number</h2>
         <p>Each cue has a number shown in the editor header. Edit this number to move the cue to a different position in the list. For example, changing cue #5 to #3 shifts it between the current #2 and #3.</p>
@@ -185,32 +195,33 @@ Values: 255, 128, 64</pre>
         <ul>
             <li>Configure MIDI note numbers for GO and STOP in Settings</li>
             <li>Default: MIDI note 36 = GO, note 44 = STOP</li>
-            <li>Works with any Web MIDI-compatible browser (Chrome, Edge)</li>
+            <li>Requires a browser with Web MIDI support, such as Chrome or Edge</li>
         </ul>
 
         <h2 id="websocket">Remote Control</h2>
-        <p>Enable WebSocket remote in Settings to control WebLab from another device:</p>
+        <p>Enable WebSocket remote in Settings to connect WebLab to a WebSocket server running on the same computer. WebLab connects to <code>ws://localhost:port</code>; it does not host the server.</p>
         <ul>
             <li>Configure a WebSocket port (default: 8080)</li>
-            <li>Send JSON commands: <code>{"action":"go"}</code>, <code>{"action":"stop"}</code>, <code>{"action":"panic"}</code>, <code>{"action":"fade"}</code>, <code>{"action":"fire","index":0}</code></li>
+            <li>Send JSON commands: <code>{"action":"go"}</code>, <code>{"action":"stop"}</code>, <code>{"action":"panic"}</code>, <code>{"action":"fade"}</code>, or <code>{"action":"fire","index":0}</code></li>
+            <li>The <code>fire</code> index starts at zero</li>
         </ul>
 
         <h2 id="osc">OSC Output</h2>
-        <p>Sends cue data as HTTP POST to a configured host/port on every GO. This is <strong>not</strong> true OSC — it sends JSON over HTTP (useful for triggering other apps like OBS, Resolume, or custom middleware).</p>
+        <p>For directly fired cues, WebLab sends cue data as an HTTP POST to the configured host and port. This is <strong>not</strong> the OSC protocol; it sends JSON over HTTP.</p>
         <p>Configure in Settings: Host (e.g. <code>127.0.0.1</code>) and Port (e.g. <code>8000</code>).</p>
-        <p>Payload sent on each GO:</p>
+        <p>Payload sent when a cue is fired:</p>
         <pre>{
   "cue": 1,
   "name": "Opening Music",
   "type": "audio"
 }</pre>
-        <p>This is separate from <strong>Command cues</strong> — Command cues send a configurable URL when fired, while OSC Output is a blanket setting that fires on every GO.</p>
+        <p>This is separate from <strong>Command cues</strong>. A Command cue sends an HTTP GET request to its own URL; the JSON output uses the configured host and port.</p>
 
         <h2 id="settings">Settings</h2>
         <ul>
-            <li><strong>Space = GO</strong> - Spacebar fires next cue</li>
-            <li><strong>Auto-advance</strong> - Automatically fire next cue when current ends</li>
-            <li><strong>Auto-save</strong> - Save show to localStorage on every change</li>
+            <li><strong>Space = GO</strong> - Enable or disable the Space shortcut</li>
+            <li><strong>Auto-advance</strong> - Fire the next cue after supported media, wait, QLC+, or group cues complete</li>
+            <li><strong>Auto-save</strong> - Save cue details in browser storage when the show changes; media files are not included</li>
             <li><strong>Theme</strong> - Choose accent color (Green, Blue, Amber, Purple)</li>
             <li><strong>Compact mode</strong> - Tighter spacing for more cues visible at once</li>
             <li><strong>Crossfade default</strong> - Enable crossfade on new cues by default</li>
@@ -221,11 +232,11 @@ Values: 255, 128, 64</pre>
             <li><strong>Mobile View</strong> - Toggle mobile layout</li>
         </ul>
         <h2>License</h2>
-        <p>MIT License - Open source, free to use.</p>
+        <p>This repository does not currently include a license file. Contact the maintainers before reusing or redistributing the project.</p>
 
         <p style="margin-top: 3rem; color: var(--text-dim); font-size: 0.9em;">
             <a href="https://webcue.duckers.dev" style="color: var(--green);">webcue.duckers.dev</a><br>
-            <a href="https://github.com/anomalyco/webcue" style="color: var(--text-dim);">GitHub</a>
+            <a href="https://github.com/TheRealDuckers/WebCue" style="color: var(--text-dim);">GitHub</a>
         </p>
     </main>
     <script>

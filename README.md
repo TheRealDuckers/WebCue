@@ -1,82 +1,72 @@
 # WebCue
 
-# <u> IMPORTANT: To "update" your version of WebCue so you have all the latest features, please do a force refresh - Ctrl+Shift+R</u>
+WebCue is a browser-based show-control app for theatre, live events, and presentations. It runs as a static web app, with a desktop cue editor and a simpler mobile interface.
 
+## Open WebCue
 
-Web-based show control for theatre, live events, and presentations. A free, QLab-style cue player that runs entirely in the browser.
+- **Desktop app:** [webcue.duckers.dev](https://webcue.duckers.dev/)
+- **Mobile app:** [webcue.duckers.dev/mobile.html](https://webcue.duckers.dev/mobile.html)
+- **User guide:** [webcue.duckers.dev/docs](https://webcue.duckers.dev/docs/)
+- **Source code:** [TheRealDuckers/WebCue](https://github.com/TheRealDuckers/WebCue)
 
-## URLs
+## Quick start
 
-- **Desktop**: [webcue.duckers.dev](https://webcue.duckers.dev)
-- **Mobile**: [webcue.duckers.dev/mobile](https://webcue.duckers.dev/mobile)
-- **Docs**: [webcue.duckers.dev/docs](https://webcue.duckers.dev/docs)
+1. Open the desktop app and choose **New Show**, or open an existing show file.
+2. Select **+** to add a cue, then give it a name and choose its type.
+3. For an audio or video cue, select a media file. You can also import or drop several media files into the cue list to make one cue per file.
+4. Select **LOAD** before the show. A progress window appears while the app prepares its media.
+5. Select a cue and press **GO** or **Space** to fire it. GO advances the selection so the next press fires the next cue.
 
-## Quick Start
+Use **Save** to download a show file. The desktop app also saves cue details in the browser as you work.
 
-### Desktop
+## Desktop features
 
-1. Open [webcue.duckers.dev](https://webcue.duckers.dev)
-2. Click **NEW** to create a show
-3. Click **+** to add a cue
-4. Select an audio or video file
-5. Press **GO** (or Spacebar) to fire
+- Audio, video, wait, command, QLC+, and group cues
+- Cue notes, colors, volume, looping, cue numbering, and go-to targets
+- Drag-and-drop cue reordering, media import, search, duplication, undo, and redo
+- Preview, stop, fade, and panic controls
+- Optional auto-advance, auto-save, themes, and compact layout
+- QLC+ lighting output, MIDI input, WebSocket control, and JSON-over-HTTP output
+- Installable PWA with cached app files for offline use
 
-### Mobile
+Media files are included in exported show files, which can become large. The desktop browser's automatic save keeps cue details but omits media data. After reopening a show from browser storage, select its media files again before loading them.
 
-1. Open [webcue.duckers.dev/mobile.html](https://webcue.duckers.dev/mobile.html)
-2. Tap **+** to add a cue
-3. Select media file
-4. Tap **GO** to fire
+## Mobile interface
 
-## Features
+The mobile app is a pared-down cue list for a phone or tablet. It supports basic audio and wait cues, with GO, STOP, and panic controls. Use the desktop app for video playback, media preloading, group and command cues, lighting and remote integrations, and the full cue editor.
 
-- **Cue Types**: Audio, Video, Wait, Command, QLC+ DMX
-- **Keyboard Shortcuts**: Space (GO), Esc (Stop), F (Fade), Arrows (navigate)
-- **QLC+ Integration**: Control DMX lights via QLC+
-- **OSC Output**: Send cue data to other apps
-- **PWA Installable**: Works offline, install as app
-
-## Keyboard Shortcuts
+## Keyboard shortcuts
 
 | Key | Action |
-|-----|--------|
-| Space | GO - Fire selected cue |
-| Esc | STOP |
-| F | FADE - Fade out audio |
-| Shift+Esc | PANIC - All stop + DMX blackout |
-| ↑/↓ | Navigate cue list |
-| Enter | Fire selected cue |
-| Delete | Delete selected cue |
+| --- | --- |
+| Space | Fire the selected cue and move the selection to the next cue. This shortcut can be turned off in Settings. |
+| Enter | Fire the selected cue without moving the selection. |
+| Ctrl+Space | Preview the selected audio or video cue. |
+| Esc | Stop playback. |
+| Shift+Esc | Stop playback and send a QLC+ blackout when QLC+ is configured. |
+| F | Fade out the running audio cue. |
+| Up / Down | Select the previous or next cue. |
+| Delete | Delete the selected cue after confirmation. |
+| Ctrl+Z / Ctrl+Y | Undo / redo. |
 
-## GO Behavior
+## Connections
 
-When you press GO:
-1. Fires the selected cue
-2. Automatically selects the next cue
-3. Press GO again to fire the next cue
+- **QLC+:** Enable its HTTP server, enter its URL in Settings, and create QLC+ cues with a universe, channel, and comma-separated DMX values.
+- **MIDI:** On a browser that supports Web MIDI, configure note numbers for GO and STOP in Settings. The defaults are 36 and 44.
+- **WebSocket:** Enable the option in Settings and run a WebSocket server on the same computer. WebCue connects to `ws://localhost:<port>`; it does not provide the server. Messages can use `go`, `stop`, `panic`, `fade`, or `fire` actions. The `fire` action takes a zero-based cue index.
+- **JSON over HTTP:** Configure a host and port in Settings to POST the cue number, name, and type when a cue is fired. This is an HTTP integration, not the OSC protocol.
+- **Command cue:** Sends an HTTP GET request to the URL entered for that cue.
 
-This is exactly like QLab's GO pedal.
+## Run locally
 
-## Loading Media
+The project has no build step. From the repository directory, run:
 
-For instant playback without loading delays:
+```text
+python -m http.server 8000
+```
 
-1. Add all your cues with audio/video files
-2. Click **LOAD** to pre-load all media
-3. Loaded cues show a green checkmark ✓
-
-## QLC+ DMX Setup
-
-1. In QLC+, enable Settings > Network > HTTP Server
-2. Note the URL (e.g., `http://localhost:9999`)
-3. In WebCue Settings, enter the QLC+ URL
-4. Create QLC+ cue type with universe, channel, and DMX values
-
+Then open `http://localhost:8000`. A local web server is recommended for browser features such as service workers and MIDI access.
 
 ## License
 
-MIT License - Open source, free to use and modify.
-
----
-
-Built with ♫ by [Duckers](https://duckers.dev)
+There is no license file in this repository. Contact the maintainers before reusing or redistributing the project.

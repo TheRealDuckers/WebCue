@@ -30,6 +30,12 @@ const countdownDisplay = document.getElementById('countdownDisplay');
 const toast = document.getElementById('toast');
 const autoSaveDot = document.getElementById('autoSaveDot');
 const autoSaveText = document.getElementById('autoSaveText');
+const loadingModal = document.getElementById('loadingModal');
+const loadingTitle = document.getElementById('loadingTitle');
+const loadingDetail = document.getElementById('loadingDetail');
+const loadingProgress = document.getElementById('loadingProgress');
+const loadingCount = document.getElementById('loadingCount');
+const launchScreen = document.getElementById('launchScreen');
 
 const cueColors = { green: '#6ee6a0', red: '#e64c4c', yellow: '#e6d14c', blue: '#4c8ce6', purple: '#8c4ce6', teal: '#4ce68c', orange: '#e68c4c' };
 
@@ -42,6 +48,13 @@ let wsServer = null;
 function hideStartup() {
     document.getElementById('startupScreen').classList.add('hidden');
     document.getElementById('mainApp').style.display = 'flex';
+}
+
+function dismissLaunchScreen() {
+    if (!launchScreen.isConnected || launchScreen.classList.contains('dismissed')) return;
+    launchScreen.classList.add('dismissed');
+    launchScreen.setAttribute('aria-hidden', 'true');
+    setTimeout(() => launchScreen.remove(), 400);
 }
 
 function applyTheme() {
@@ -67,6 +80,12 @@ function init() {
     setupMIDI();
     setupWebSocket();
     setupResizeHandle();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        setTimeout(dismissLaunchScreen, 100);
+    } else {
+        launchScreen.querySelector('.launch-lockup').addEventListener('animationend', dismissLaunchScreen, { once: true });
+        setTimeout(dismissLaunchScreen, 1800);
+    }
 }
 
 function checkMobileView() {
@@ -171,22 +190,59 @@ async function loadShow() {
     if (mediaCues.length === 0) { showToast('NO MEDIA TO LOAD'); return; }
     loadedCues.clear(); isLoaded = false;
     let loaded = 0; const total = mediaCues.length;
-    for (const cue of mediaCues) {
-        const index = show.cues.indexOf(cue);
-        try {
+    showLoading('Preparing show media', `Preparing ${total} tracks for playback.`, total);
+    try {
+        for (const cue of mediaCues) {
+            updateLoading(`Preparing “${cue.name}”`, loaded, total);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const index = show.cues.indexOf(cue);
             const el = cue.type === 'audio' ? new Audio() : document.createElement('video');
             el.preload = 'auto'; el.src = cue.fileData;
             await new Promise(r => setTimeout(r, 50));
             if (cue.type === 'audio') audioElements[index] = el;
             else { el.style.display = 'none'; document.body.appendChild(el); videoElements[index] = el; }
             loadedCues.add(index);
-        } catch (e) {}
-        loaded++;
+            loaded++;
+            updateLoading(`Prepared ${loaded} of ${total} tracks`, loaded, total);
+        }
+        isLoaded = true;
+        loadDot.classList.add('loaded');
+        loadText.textContent = `LOADED (${loaded}/${total})`;
+        renderCueList(); showToast('SHOW LOADED');
+    } catch (error) {
+        console.error('Unable to prepare show media:', error);
+        loadedCues.clear();
+        loadDot.classList.remove('loaded');
+        loadText.textContent = 'NOT LOADED';
+        renderCueList();
+        showToast('ERROR PREPARING MEDIA');
+    } finally {
+        hideLoading();
     }
-    isLoaded = true;
-    loadDot.classList.add('loaded');
-    loadText.textContent = `LOADED (${loaded}/${total})`;
-    renderCueList(); showToast('SHOW LOADED');
+}
+
+function showLoading(title, detail, total) {
+    loadingTitle.textContent = title;
+    loadingDetail.textContent = detail;
+    loadingProgress.max = Math.max(total, 1);
+    loadingProgress.value = 0;
+    loadingCount.textContent = `0 of ${total} tracks`;
+    loadingModal.classList.add('active');
+    loadingModal.setAttribute('aria-hidden', 'false');
+    document.body.setAttribute('aria-busy', 'true');
+}
+
+function updateLoading(detail, current, total) {
+    loadingDetail.textContent = detail;
+    loadingProgress.max = Math.max(total, 1);
+    loadingProgress.value = Math.min(current, loadingProgress.max);
+    loadingCount.textContent = `${Math.floor(current)} of ${total} tracks`;
+}
+
+function hideLoading() {
+    loadingModal.classList.remove('active');
+    loadingModal.setAttribute('aria-hidden', 'true');
+    document.body.removeAttribute('aria-busy');
 }
 
 function setupPWA() {
@@ -310,6 +366,7 @@ function setupEventListeners() {
 
     document.getElementById('cueLoop').addEventListener('change', updateSelectedCue);
     document.getElementById('cueCrossfade').addEventListener('change', updateSelectedCue);
+    document.getElementById('groupChildren').addEventListener('change', updateGroupChildren);
 
     document.getElementById('cueType').addEventListener('change', e => {
         document.getElementById('fileGroup').style.display = 'none';
@@ -328,15 +385,25 @@ function setupEventListeners() {
         if (file) {
             document.getElementById('fileDisplay').textContent = file.name.substring(0, 24);
             if (selectedCueIndex >= 0) {
-                const reader = new FileReader();
-                reader.onload = ev => {
-                    const cue = show.cues[selectedCueIndex];
-                    fileStore[cue.id] = ev.target.result;
-                    cue.fileData = ev.target.result;
+                const cueId = show.cues[selectedCueIndex].id;
+                showLoading('Reading track', `Reading ${file.name}`, 1);
+                readFileAsDataURL(file, event => {
+                    if (event.lengthComputable) {
+                        const percent = Math.floor((event.loaded / event.total) * 100);
+                        updateLoading(`Reading ${file.name} (${percent}%)`, percent / 100, 1);
+                    }
+                }).then(fileData => {
+                    const cue = show.cues.find(item => item.id === cueId);
+                    if (!cue) { showToast('CUE REMOVED BEFORE TRACK FINISHED'); return; }
+                    fileStore[cue.id] = fileData;
+                    cue.fileData = fileData;
                     isLoaded = false; loadedCues.clear(); loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
                     pushHistory();
-                };
-                reader.readAsDataURL(file);
+                    updateLoading('Track ready', 1, 1);
+                }).catch(error => {
+                    console.error('Unable to read track:', error);
+                    showToast('TRACK COULD NOT BE READ');
+                }).finally(hideLoading);
             }
         }
     });
@@ -401,17 +468,17 @@ function setupKeyboardShortcuts() {
             if (e.code === 'Escape') e.target.blur();
             return;
         }
-        if (e.code === 'Space') { e.preventDefault(); goCue(); }
+        if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); previewCue(); }
+        else if (e.code === 'Space' && prefs.spaceFiresNext) { e.preventDefault(); goCue(); }
+        else if (e.code === 'Escape' && e.shiftKey) { e.preventDefault(); panic(); }
         else if (e.code === 'Escape') { e.preventDefault(); stopCue(); }
         else if (e.code === 'KeyF') { e.preventDefault(); fadeOutCue(); }
-        else if (e.code === 'Escape' && e.shiftKey) { e.preventDefault(); panic(); }
         else if (e.code === 'ArrowDown') { e.preventDefault(); if (selectedCueIndex < show.cues.length - 1) { selectedCueIndex++; renderCueList(); loadCueIntoEditor(); scrollToSelected(); } }
         else if (e.code === 'ArrowUp') { e.preventDefault(); if (selectedCueIndex > 0) { selectedCueIndex--; renderCueList(); loadCueIntoEditor(); scrollToSelected(); } }
         else if (e.code === 'Enter' && selectedCueIndex >= 0) { e.preventDefault(); fireCue(selectedCueIndex); }
         else if (e.code === 'Delete' && selectedCueIndex >= 0) { e.preventDefault(); showDeleteConfirm(); }
         else if (e.ctrlKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
         else if (e.ctrlKey && e.code === 'KeyY') { e.preventDefault(); redo(); }
-        else if (e.ctrlKey && e.code === 'Space') { e.preventDefault(); previewCue(); }
     });
 }
 
@@ -442,47 +509,74 @@ function importMedia() {
     document.getElementById('mediaImportInput').click();
 }
 
-function handleMediaFiles(files) {
-    let total = 0;
-    for (const file of files) {
-        if (file.type.startsWith('audio/') || file.type.startsWith('video/')) total++;
-    }
+function readFileAsDataURL(file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onprogress = event => { if (onProgress) onProgress(event); };
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error || new Error(`Could not read ${file.name}`));
+        reader.onabort = () => reject(new Error(`Reading ${file.name} was cancelled`));
+        reader.readAsDataURL(file);
+    });
+}
+
+async function handleMediaFiles(files) {
+    const mediaFiles = Array.from(files).filter(file => file.type.startsWith('audio/') || file.type.startsWith('video/'));
+    const total = mediaFiles.length;
     if (total === 0) { showToast('NO MEDIA FILES'); return; }
     let done = 0;
-    for (const file of files) {
-        if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) continue;
-        const type = file.type.startsWith('audio/') ? 'audio' : 'video';
-        const name = file.name.replace(/\.[^/.]+$/, '').substring(0, 40);
-        const reader = new FileReader();
-        reader.onload = ev => {
-            show.cues.push({
-                id: Date.now() + done,
-                name: name,
-                type: type,
-                duration: 0,
-                fadeIn: 0,
-                fadeOut: 0,
-                volume: 100,
-                notes: '',
-                fileData: ev.target.result,
-                qlcUniverse: 0,
-                qlcChannel: 1,
-                qlcValues: '',
-                goTo: 0,
-                color: 'green',
-                loop: false,
-                crossfade: prefs.defaultCrossfade,
-                children: []
-            });
-            done++;
-            if (done === total) {
-                selectedCueIndex = show.cues.length - 1;
-                isLoaded = false; loadedCues.clear(); loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
-                pushHistory(); renderCueList(); loadCueIntoEditor(); scrollToSelected();
-                showToast(`${total} CUES IMPORTED`);
+    let imported = 0;
+    const failedFiles = [];
+    showLoading('Importing tracks', `Reading ${total} media files.`, total);
+    try {
+        for (const file of mediaFiles) {
+            const type = file.type.startsWith('audio/') ? 'audio' : 'video';
+            const name = file.name.replace(/\.[^/.]+$/, '').substring(0, 40);
+            updateLoading(`Reading ${file.name} (${done + 1} of ${total})`, done, total);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            try {
+                const fileData = await readFileAsDataURL(file, event => {
+                    if (event.lengthComputable) {
+                        const percent = Math.floor((event.loaded / event.total) * 100);
+                        updateLoading(`Reading ${file.name} (${percent}%)`, done + percent / 100, total);
+                    }
+                });
+                show.cues.push({
+                    id: Date.now() + done,
+                    name: name,
+                    type: type,
+                    duration: 0,
+                    fadeIn: 0,
+                    fadeOut: 0,
+                    volume: 100,
+                    notes: '',
+                    fileData: fileData,
+                    qlcUniverse: 0,
+                    qlcChannel: 1,
+                    qlcValues: '',
+                    goTo: 0,
+                    color: 'green',
+                    loop: false,
+                    crossfade: prefs.defaultCrossfade,
+                    children: []
+                });
+                imported++;
+            } catch (error) {
+                console.error(`Unable to import ${file.name}:`, error);
+                failedFiles.push(file.name);
             }
-        };
-        reader.readAsDataURL(file);
+            done++;
+            updateLoading(`${done} of ${total} tracks processed`, done, total);
+        }
+        if (imported > 0) {
+            selectedCueIndex = show.cues.length - 1;
+            isLoaded = false; loadedCues.clear(); loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
+            pushHistory(); renderCueList(); loadCueIntoEditor(); scrollToSelected();
+        }
+        if (failedFiles.length > 0) showToast(`${failedFiles.length} TRACK(S) COULD NOT BE READ`);
+        else showToast(`${imported} CUES IMPORTED`);
+    } finally {
+        hideLoading();
     }
 }
 
@@ -572,6 +666,25 @@ function updateSelectedCue() {
     renderCueList(); updateNotesDisplay(); updateSelectedCueInfo();
 }
 
+function updateGroupChildren() {
+    if (selectedCueIndex < 0) return;
+    const cueNumbers = document.getElementById('groupChildren').value
+        .split(',')
+        .map(value => value.trim())
+        .filter(Boolean)
+        .map(Number);
+    const invalidNumber = cueNumbers.some(number => {
+        const index = number - 1;
+        const child = show.cues[index];
+        return !Number.isInteger(number) || number < 1 || !child ||
+            index === selectedCueIndex || !['audio', 'video', 'command', 'qlc'].includes(child.type);
+    });
+    if (invalidNumber) { showToast('CHECK GROUP CUE NUMBERS'); return; }
+    show.cues[selectedCueIndex].children = Array.from(new Set(cueNumbers.map(number => number - 1)));
+    pushHistory();
+    showToast('GROUP CUES UPDATED');
+}
+
 function updateNotesDisplay() {
     if (selectedCueIndex >= 0 && show.cues[selectedCueIndex].notes) {
         statusNotes.textContent = show.cues[selectedCueIndex].notes;
@@ -650,8 +763,6 @@ function fireCue(index) {
         }
         showToast('CROSSFADE');
     }
-    // Note: previous audio continues playing layered underneath
-
     if (cue.type === 'group' && cue.children && cue.children.length > 0) {
         runningCueIndex = index;
         nextCueIndex = cue.goTo > 0 ? cue.goTo - 1 : index + 1;
@@ -839,10 +950,15 @@ function renderCueList() {
 
 function updateSelectedCueInfo() {
     const info = document.getElementById('headerCueInfo');
-    if (selectedCueIndex < 0 || !show.cues[selectedCueIndex]) { info.style.display = 'none'; return; }
+    if (selectedCueIndex < 0 || !show.cues[selectedCueIndex]) {
+        document.getElementById('headerCueName').textContent = 'No cue selected';
+        document.getElementById('headerCueDesc').textContent = 'Select a cue to see its description.';
+        info.style.display = 'flex';
+        return;
+    }
     const cue = show.cues[selectedCueIndex];
     document.getElementById('headerCueName').textContent = cue.name;
-    document.getElementById('headerCueDesc').textContent = cue.notes || '';
+    document.getElementById('headerCueDesc').textContent = cue.notes || `${cue.type.toUpperCase()} CUE`;
     info.style.display = 'flex';
 }
 
@@ -870,7 +986,7 @@ function loadCueIntoEditor() {
     document.getElementById('cueLoop').checked = cue.loop || false;
     document.getElementById('cueCrossfade').checked = cue.crossfade || false;
     document.getElementById('fileDisplay').textContent = cue.fileData ? 'File loaded' : 'Select file...';
-    document.getElementById('groupChildren').value = (cue.children || []).join(', ');
+    document.getElementById('groupChildren').value = (cue.children || []).map(index => index + 1).join(', ');
 
     document.getElementById('fileGroup').style.display = 'none';
     document.getElementById('commandGroup').style.display = 'none';

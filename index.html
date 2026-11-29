@@ -25,9 +25,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/webcue.css?v=2">
+    <link rel="stylesheet" href="css/webcue.css?v=4">
 </head>
 <body>
+    <div class="launch-screen" id="launchScreen" role="status" aria-label="Starting WebCue">
+        <div class="launch-lockup">
+            <div class="launch-logo"><i class="fas fa-theater-masks" aria-hidden="true"></i> WL</div>
+            <div class="launch-caption">WEB-BASED SHOW CONTROL</div>
+        </div>
+    </div>
     <div class="startup-screen" id="startupScreen">
         <div class="startup-logo"><i class="fas fa-theater-masks"></i> WL</div>
         <div class="startup-subtitle">WebLab - Web-based Show Control</div>
@@ -41,36 +47,41 @@
         <div class="startup-footer">
             <a href="mobile.html"><i class="fas fa-mobile-alt"></i> Mobile</a>
             <a href="docs/"><i class="fas fa-book"></i> Docs</a>
-            <a href="https://github.com/anomalyco/webcue" target="_blank"><i class="fab fa-github"></i> GitHub</a>
+            <a href="https://github.com/TheRealDuckers/WebCue" target="_blank"><i class="fab fa-github"></i> GitHub</a>
         </div>
     </div>
 
     <div id="mainApp" style="display: none; flex-direction: column; height: 100vh;">
         <header>
-            <div class="header-left">
+            <div class="header-topline">
                 <div class="show-title">
                     <h1>WL</h1>
                     <input type="text" id="showName" value="Untitled Show">
                 </div>
-                <button class="btn-go" id="btnGo" title="Fire selected cue (Space)"><i class="fas fa-play"></i> GO</button>
-                <div class="header-cue-info" id="headerCueInfo" style="display:none;">
-                    <span class="header-cue-name" id="headerCueName">Cue Name</span>
-                    <span class="header-cue-desc" id="headerCueDesc"></span>
+                <div class="header-right" aria-label="Show tools">
+                    <button id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i class="fas fa-undo"></i></button>
+                    <button id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i class="fas fa-redo"></i></button>
+                    <div class="header-divider"></div>
+                    <button id="btnNew" title="New Show" aria-label="New show"><i class="fas fa-plus"></i></button>
+                    <button id="btnOpen" title="Open" aria-label="Open show"><i class="fas fa-folder-open"></i></button>
+                    <button id="btnSave" title="Save" aria-label="Save show"><i class="fas fa-save"></i></button>
+                    <button id="btnSettings" title="Settings" aria-label="Settings"><i class="fas fa-cog"></i></button>
                 </div>
             </div>
-            <div class="header-right">
-                <button class="btn-preview" id="btnPreview" title="Preview selected cue (Ctrl+Space)"><i class="fas fa-headphones"></i> PREVIEW</button>
-                <button class="btn-load" id="btnLoad" title="Pre-load all media"><i class="fas fa-download"></i> LOAD</button>
-                <button class="btn-stop" id="btnStop" title="Stop all"><i class="fas fa-stop"></i> STOP</button>
-                <button class="btn-fade" id="btnFade" title="Fade out audio"><i class="fas fa-feather-alt"></i> FADE</button>
-                <button class="btn-panic" id="btnPanic" title="All stop + DMX blackout (Shift+Esc)"><i class="fas fa-ban"></i> PANIC</button>
-                <div class="header-divider"></div>
-                <button id="btnUndo" title="Undo (Ctrl+Z)" disabled><i class="fas fa-undo"></i></button>
-                <button id="btnRedo" title="Redo (Ctrl+Y)" disabled><i class="fas fa-redo"></i></button>
-                <button id="btnNew" title="New Show"><i class="fas fa-plus"></i></button>
-                <button id="btnOpen" title="Open"><i class="fas fa-folder-open"></i></button>
-                <button id="btnSave" title="Save"><i class="fas fa-save"></i></button>
-                <button id="btnSettings" title="Settings"><i class="fas fa-cog"></i></button>
+            <div class="header-stage">
+                <button class="btn-go" id="btnGo" title="Fire selected cue (Space)"><i class="fas fa-play"></i><span>GO</span><kbd>SPACE</kbd></button>
+                <div class="header-cue-info" id="headerCueInfo" aria-live="polite">
+                    <span class="header-cue-label">SELECTED CUE</span>
+                    <span class="header-cue-name" id="headerCueName">No cue selected</span>
+                    <span class="header-cue-desc" id="headerCueDesc">Select a cue to see its description.</span>
+                </div>
+                <div class="transport-grid" aria-label="Playback controls">
+                    <button class="btn-preview" id="btnPreview" title="Preview selected cue (Ctrl+Space)"><i class="fas fa-headphones"></i> PREVIEW</button>
+                    <button class="btn-load" id="btnLoad" title="Pre-load all media"><i class="fas fa-download"></i> LOAD</button>
+                    <button class="btn-stop" id="btnStop" title="Stop all"><i class="fas fa-stop"></i> STOP</button>
+                    <button class="btn-fade" id="btnFade" title="Fade out audio"><i class="fas fa-feather-alt"></i> FADE</button>
+                    <button class="btn-panic" id="btnPanic" title="All stop + DMX blackout (Shift+Esc)"><i class="fas fa-ban"></i> PANIC</button>
+                </div>
             </div>
         </header>
 
@@ -320,11 +331,21 @@
         </div>
     </div>
 
+    <div class="modal-overlay loading-overlay" id="loadingModal" role="dialog" aria-modal="true" aria-labelledby="loadingTitle" aria-describedby="loadingDetail" aria-hidden="true">
+        <div class="loading-dialog">
+            <div class="loading-spinner" aria-hidden="true"></div>
+            <h2 id="loadingTitle">Preparing media</h2>
+            <p id="loadingDetail">Please wait while your tracks are prepared.</p>
+            <progress id="loadingProgress" max="1" value="0" aria-label="Loading progress"></progress>
+            <span class="loading-count" id="loadingCount">0 of 0 tracks</span>
+        </div>
+    </div>
+
     <div class="toast" id="toast"></div>
     <div class="install-prompt" id="installPrompt"><span>Install WebLab</span><button id="btnInstall">INSTALL</button></div>
     <input type="file" id="fileInput" accept=".json" style="display: none;">
     <input type="file" id="mediaImportInput" accept="audio/*,video/*" multiple style="display: none;">
 
-    <script src="js/webcue.js?v=2"></script>
+    <script src="js/webcue.js?v=5"></script>
 </body>
 </html>
