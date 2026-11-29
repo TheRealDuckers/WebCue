@@ -35,7 +35,6 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Always revalidate index.html (network-first)
   if (url.pathname.endsWith('/index.html') || url.pathname === '/' || url.pathname.endsWith('/')) {
     event.respondWith(
       fetch(request)
@@ -49,7 +48,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for local assets
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {
@@ -64,7 +62,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // CDN (fonts, font-awesome): cache-first
   event.respondWith(
     caches.match(request).then((cached) => cached || fetch(request).then((res) => {
       const clone = res.clone();
