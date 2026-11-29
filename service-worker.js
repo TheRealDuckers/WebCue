@@ -1,4 +1,4 @@
-const CACHE_NAME = 'weblab-v5';
+const CACHE_NAME = 'weblab-v6';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
