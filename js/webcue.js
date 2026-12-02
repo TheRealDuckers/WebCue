@@ -80,7 +80,7 @@ function init() {
     setupKeyboardShortcuts();
     setupPWA();
     checkMobileView();
-    showStartupScreen();
+    handleNavigationUrl();
     setupMIDI();
     setupWebSocket();
     setupResizeHandle();
@@ -141,6 +141,27 @@ function warnBeforeLeaving(event) {
 }
 
 function showStartupScreen() { if (show.cues.length > 0) hideStartup(); }
+
+function handleNavigationUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('start')) {
+        newShow();
+    } else if (params.has('loadshow')) {
+        showStartupScreen();
+        const modal = document.getElementById('loadShowModal');
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('loadShowChoose').focus();
+    } else {
+        showStartupScreen();
+    }
+}
+
+function closeLoadShowPrompt() {
+    const modal = document.getElementById('loadShowModal');
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+}
 
 function loadPrefs() {
     try { const saved = localStorage.getItem('webcue-prefs'); if (saved) prefs = { ...prefs, ...JSON.parse(saved) }; } catch (e) {}
@@ -387,6 +408,11 @@ function setupEventListeners() {
         document.getElementById('btnSettings').focus();
         requestLeaveEditor(() => { allowPageLeave = true; openMobileView(); });
     });
+    document.getElementById('loadShowChoose').addEventListener('click', openShow);
+    document.getElementById('loadShowCancel').addEventListener('click', closeLoadShowPrompt);
+    document.getElementById('loadShowModal').addEventListener('click', event => {
+        if (event.target.id === 'loadShowModal') closeLoadShowPrompt();
+    });
     document.getElementById('newShowClose').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowCancel').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowConfirm').addEventListener('click', newShow);
@@ -412,6 +438,26 @@ function setupEventListeners() {
 
     window.addEventListener('beforeunload', warnBeforeLeaving);
     document.addEventListener('keydown', event => {
+        const loadModal = document.getElementById('loadShowModal');
+        if (loadModal.classList.contains('active')) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                closeLoadShowPrompt();
+            } else if (event.key === 'Tab') {
+                const buttons = Array.from(loadModal.querySelectorAll('button:not([disabled])'));
+                const first = buttons[0];
+                const last = buttons[buttons.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+            return;
+        }
         const modal = document.getElementById('leaveEditorModal');
         if (!modal.classList.contains('active')) return;
         if (event.key === 'Escape') {
@@ -530,6 +576,7 @@ function setupEventListeners() {
     document.getElementById('fileInput').addEventListener('change', e => {
         const file = e.target.files[0];
         if (file) {
+            closeLoadShowPrompt();
             const reader = new FileReader();
             reader.onload = ev => {
                 try {
@@ -547,6 +594,7 @@ function setupEventListeners() {
             reader.readAsText(file);
         }
     });
+    document.getElementById('fileInput').addEventListener('cancel', closeLoadShowPrompt);
 }
 
 function setupKeyboardShortcuts() {

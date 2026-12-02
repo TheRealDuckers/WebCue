@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/webcue.css?v=5">
+    <link rel="stylesheet" href="css/webcue.css?v=6">
 </head>
 <body>
     <div class="launch-screen" id="launchScreen" role="status" aria-label="Starting WebCue">
@@ -252,6 +252,17 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="loadShowModal" role="dialog" aria-modal="true" aria-labelledby="loadShowTitle" aria-describedby="loadShowDescription" aria-hidden="true">
+        <div class="modal load-show-modal">
+            <h3 id="loadShowTitle">OPEN A SHOW</h3>
+            <p id="loadShowDescription">Choose a saved WebCue JSON show to open.</p>
+            <div class="modal-actions">
+                <button id="loadShowCancel">CANCEL</button>
+                <button class="btn-confirm" id="loadShowChoose"><i class="fas fa-folder-open"></i> CHOOSE SHOW FILE</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="confirmDeleteModal">
         <div class="modal">
             <h3>DELETE CUE <button class="modal-close" id="confirmDeleteClose">×</button></h3>
@@ -358,6 +369,6 @@
     <input type="file" id="fileInput" accept=".json" style="display: none;">
     <input type="file" id="mediaImportInput" accept="audio/*,video/*" multiple style="display: none;">
 
-    <script src="js/webcue.js?v=6"></script>
+    <script src="js/webcue.js?v=8"></script>
 </body>
 </html>

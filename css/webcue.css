@@ -365,6 +365,7 @@ footer { background: #0f0f0f; padding: 10px 20px; border-top: 1px solid var(--bo
 
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); display: none; align-items: center; justify-content: center; z-index: 1000; }
 .modal-overlay.active { display: flex; }
+.modal-overlay#loadShowModal { z-index: 2100; }
 .modal-overlay#leaveEditorModal { z-index: 1050; }
 .modal { background: var(--bg); border: 1px solid var(--border); padding: 24px; max-width: 520px; width: 90%; border-radius: 4px; max-height: 80vh; overflow-y: auto; }
 .modal h3 { font-size: 15px; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
@@ -373,6 +374,8 @@ footer { background: #0f0f0f; padding: 10px 20px; border-top: 1px solid var(--bo
 .modal-actions button { font-family: inherit; font-size: 13px; padding: 10px 20px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; }
 .modal-actions .btn-confirm { background: var(--accent); color: #000; border-color: var(--accent); }
 .modal-actions .btn-danger { background: var(--qlab-red); color: #fff; border-color: var(--qlab-red); }
+.load-show-modal { border-top: 3px solid var(--accent); }
+.load-show-modal p { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
 .leave-editor-modal { border-top: 3px solid var(--accent); }
 .leave-editor-modal p { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
 .leave-editor-modal .modal-actions { flex-wrap: wrap; }

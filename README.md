@@ -20,6 +20,16 @@ WebCue is a browser-based show-control app for theatre, live events, and present
 Use **Save** to download a show file. The desktop app also saves cue details in the browser as you work.
 If you leave the editor before downloading the current show, WebCue asks whether to download a JSON copy first. Browsers also show their own confirmation when you close or reload with a show that has not been downloaded.
 
+## Quick links
+
+Add a query to the desktop URL to open directly into a task:
+
+- `?start` opens a fresh, blank show.
+- `?loadshow` opens a prompt with a button to choose a saved JSON show.
+
+For example: `https://webcue.duckers.dev/?start` or `https://webcue.duckers.dev/?loadshow`.
+The browser requires a click before it can show a file picker, so `?loadshow` displays the prompt first. `?start` replaces the current browser-saved cue list with a blank show; export a JSON copy first if you need to keep it.
+
 ## Desktop features
 
 - Audio, video, wait, command, QLC+, and group cues
