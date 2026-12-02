@@ -18,6 +18,7 @@ WebCue is a browser-based show-control app for theatre, live events, and present
 5. Select a cue and press **GO** or **Space** to fire it. GO advances the selection so the next press fires the next cue.
 
 Use **Save** to download a show file. The desktop app also saves cue details in the browser as you work.
+If you leave the editor before downloading the current show, WebCue asks whether to download a JSON copy first. Browsers also show their own confirmation when you close or reload with a show that has not been downloaded.
 
 ## Desktop features
 

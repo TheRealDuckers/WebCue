@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/webcue.css?v=4">
+    <link rel="stylesheet" href="css/webcue.css?v=5">
 </head>
 <body>
     <div class="launch-screen" id="launchScreen" role="status" aria-label="Starting WebCue">
@@ -263,6 +263,18 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="leaveEditorModal" role="dialog" aria-modal="true" aria-labelledby="leaveEditorTitle" aria-describedby="leaveEditorDescription" aria-hidden="true">
+        <div class="modal leave-editor-modal">
+            <h3 id="leaveEditorTitle">DOWNLOAD YOUR SHOW?</h3>
+            <p id="leaveEditorDescription">Save a JSON copy of this show before leaving the editor. The download includes your cue details and any media files attached to the show.</p>
+            <div class="modal-actions">
+                <button id="leaveEditorStay">STAY HERE</button>
+                <button id="leaveEditorContinue">LEAVE WITHOUT DOWNLOADING</button>
+                <button class="btn-confirm" id="leaveEditorDownload">DOWNLOAD &amp; LEAVE</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="settingsModal">
         <div class="modal">
             <h3>SETTINGS <button class="modal-close" id="settingsClose">×</button></h3>
@@ -346,6 +358,6 @@
     <input type="file" id="fileInput" accept=".json" style="display: none;">
     <input type="file" id="mediaImportInput" accept="audio/*,video/*" multiple style="display: none;">
 
-    <script src="js/webcue.js?v=5"></script>
+    <script src="js/webcue.js?v=6"></script>
 </body>
 </html>

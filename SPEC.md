@@ -67,4 +67,6 @@ The mobile app provides a cue list, a simple editor, audio and wait cue playback
 
 The desktop app stores show details and preferences in browser storage. Its auto-save omits media payloads, so users need to select those files again after reopening a locally saved show. An exported JSON show includes media and may be large.
 
+When a show has not been downloaded, leaving the editor through its navigation controls prompts the user to download a JSON copy, continue without downloading, or stay. Browsers may also show their standard leave-page confirmation when the user closes or reloads the tab.
+
 The service worker caches the app files for offline access after the app has been visited. External services such as QLC+, MIDI hardware, command URLs, and configured HTTP or WebSocket endpoints still need to be reachable.

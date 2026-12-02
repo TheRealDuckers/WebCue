@@ -8,6 +8,10 @@ let audioElements = {};
 let videoElements = {};
 let fileStore = {};
 let startTime = 0;
+let showJsonDownloaded = false;
+let pendingLeaveAction = null;
+let leavePromptReturnFocus = null;
+let allowPageLeave = false;
 let prefs = { spaceFiresNext: true, autoAdvance: false, autoSave: true, defaultCrossfade: false, qlcUrl: '', oscHost: '', oscPort: 0, mobileView: false, midiNote: 36, midiStop: 44, wsRemote: false, wsPort: 8080, compactMode: false, theme: 'green' };
 let deferredPrompt = null;
 
@@ -97,6 +101,45 @@ function checkMobileView() {
 
 function openMobileView() { window.location.href = 'mobile.html'; }
 
+function requestLeaveEditor(action) {
+    if (show.cues.length === 0 || showJsonDownloaded) {
+        action();
+        return;
+    }
+    pendingLeaveAction = action;
+    const modal = document.getElementById('leaveEditorModal');
+    leavePromptReturnFocus = document.activeElement;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    document.getElementById('leaveEditorStay').focus();
+}
+
+function closeLeaveEditorPrompt() {
+    document.getElementById('leaveEditorModal').classList.remove('active');
+    document.getElementById('leaveEditorModal').setAttribute('aria-hidden', 'true');
+    pendingLeaveAction = null;
+    if (leavePromptReturnFocus && leavePromptReturnFocus.isConnected) leavePromptReturnFocus.focus();
+    leavePromptReturnFocus = null;
+}
+
+function continueLeavingEditor(downloadFirst) {
+    const action = pendingLeaveAction;
+    closeLeaveEditorPrompt();
+    if (!action) return;
+    if (downloadFirst) {
+        saveShow();
+        setTimeout(action, 500);
+        return;
+    }
+    action();
+}
+
+function warnBeforeLeaving(event) {
+    if (allowPageLeave || show.cues.length === 0 || showJsonDownloaded) return;
+    event.preventDefault();
+    event.returnValue = '';
+}
+
 function showStartupScreen() { if (show.cues.length > 0) hideStartup(); }
 
 function loadPrefs() {
@@ -140,6 +183,7 @@ function savePrefs() {
 }
 
 function pushHistory() {
+    showJsonDownloaded = false;
     history = history.slice(0, historyIndex + 1);
     history.push(JSON.parse(JSON.stringify(show, (k, v) => k === 'fileData' ? undefined : v)));
     if (history.length > 50) history.shift();
@@ -149,6 +193,7 @@ function pushHistory() {
 }
 
 function restoreShow(snap) {
+    showJsonDownloaded = false;
     show = JSON.parse(JSON.stringify(snap));
     for (const cue of show.cues) {
         if (fileStore[cue.id]) cue.fileData = fileStore[cue.id];
@@ -337,13 +382,55 @@ function setupEventListeners() {
     document.getElementById('settingsSave').addEventListener('click', () => { savePrefs(); document.getElementById('settingsModal').classList.remove('active'); });
     document.getElementById('qlcTestBtn').addEventListener('click', testQlcConnection);
     document.getElementById('qlcBlackoutBtn').addEventListener('click', qlcBlackout);
-    document.getElementById('btnMobileView').addEventListener('click', openMobileView);
+    document.getElementById('btnMobileView').addEventListener('click', () => {
+        document.getElementById('settingsModal').classList.remove('active');
+        document.getElementById('btnSettings').focus();
+        requestLeaveEditor(() => { allowPageLeave = true; openMobileView(); });
+    });
     document.getElementById('newShowClose').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowCancel').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowConfirm').addEventListener('click', newShow);
     document.getElementById('confirmDeleteClose').addEventListener('click', () => document.getElementById('confirmDeleteModal').classList.remove('active'));
     document.getElementById('confirmDeleteCancel').addEventListener('click', () => document.getElementById('confirmDeleteModal').classList.remove('active'));
     document.getElementById('confirmDeleteConfirm').addEventListener('click', confirmDelete);
+    document.getElementById('leaveEditorStay').addEventListener('click', closeLeaveEditorPrompt);
+    document.getElementById('leaveEditorContinue').addEventListener('click', () => continueLeavingEditor(false));
+    document.getElementById('leaveEditorDownload').addEventListener('click', () => continueLeavingEditor(true));
+    document.getElementById('leaveEditorModal').addEventListener('click', event => {
+        if (event.target.id === 'leaveEditorModal') closeLeaveEditorPrompt();
+    });
+
+    document.querySelectorAll('.startup-footer a').forEach(link => {
+        if (link.target === '_blank') return;
+        link.addEventListener('click', event => {
+            if (show.cues.length === 0 || showJsonDownloaded) return;
+            event.preventDefault();
+            const destination = link.href;
+            requestLeaveEditor(() => { allowPageLeave = true; window.location.href = destination; });
+        });
+    });
+
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    document.addEventListener('keydown', event => {
+        const modal = document.getElementById('leaveEditorModal');
+        if (!modal.classList.contains('active')) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closeLeaveEditorPrompt();
+        } else if (event.key === 'Tab') {
+            const buttons = Array.from(modal.querySelectorAll('button:not([disabled])'));
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
 
     showNameInput.addEventListener('input', e => { show.name = e.target.value; pushHistory(); });
 
@@ -447,6 +534,7 @@ function setupEventListeners() {
             reader.onload = ev => {
                 try {
                     show = JSON.parse(ev.target.result);
+                    showJsonDownloaded = false;
                     showNameInput.value = show.name;
                     selectedCueIndex = -1; runningCueIndex = -1; isLoaded = false;
                     audioElements = {}; videoElements = {}; loadedCues.clear();
@@ -647,6 +735,7 @@ function moveCueToNumber(fromIndex, targetNum) {
 
 function updateSelectedCue() {
     if (selectedCueIndex < 0) return;
+    showJsonDownloaded = false;
     const cue = show.cues[selectedCueIndex];
     cue.type = document.getElementById('cueType').value;
     cue.duration = parseFloat(document.getElementById('cueDuration').value) || 0;
@@ -1017,6 +1106,7 @@ function loadFromLocalStorage() {
 
 function newShow() {
     show = { name: 'Untitled Show', cues: [] }; showNameInput.value = show.name;
+    showJsonDownloaded = false;
     selectedCueIndex = -1; runningCueIndex = -1; nextCueIndex = 0; isLoaded = false; loadedCues.clear();
     audioElements = {}; videoElements = {}; loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
     history = [JSON.parse(JSON.stringify(show))]; historyIndex = 0; updateUndoRedoButtons();
@@ -1025,7 +1115,7 @@ function newShow() {
 }
 
 function openShow() { document.getElementById('fileInput').click(); }
-function saveShow() { const blob = new Blob([JSON.stringify(show)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (show.name || 'show') + '.json'; a.click(); showToast('SHOW SAVED'); }
+function saveShow() { const blob = new Blob([JSON.stringify(show)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (show.name || 'show') + '.json'; a.click(); showJsonDownloaded = true; setTimeout(() => URL.revokeObjectURL(a.href), 1000); showToast('SHOW SAVED'); }
 function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 1800); }
 
 setInterval(() => {

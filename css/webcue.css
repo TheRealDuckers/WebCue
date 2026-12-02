@@ -365,6 +365,7 @@ footer { background: #0f0f0f; padding: 10px 20px; border-top: 1px solid var(--bo
 
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); display: none; align-items: center; justify-content: center; z-index: 1000; }
 .modal-overlay.active { display: flex; }
+.modal-overlay#leaveEditorModal { z-index: 1050; }
 .modal { background: var(--bg); border: 1px solid var(--border); padding: 24px; max-width: 520px; width: 90%; border-radius: 4px; max-height: 80vh; overflow-y: auto; }
 .modal h3 { font-size: 15px; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
 .modal-close { background: none; border: none; color: var(--text-dim); cursor: pointer; font-size: 20px; }
@@ -372,6 +373,10 @@ footer { background: #0f0f0f; padding: 10px 20px; border-top: 1px solid var(--bo
 .modal-actions button { font-family: inherit; font-size: 13px; padding: 10px 20px; border-radius: 4px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; }
 .modal-actions .btn-confirm { background: var(--accent); color: #000; border-color: var(--accent); }
 .modal-actions .btn-danger { background: var(--qlab-red); color: #fff; border-color: var(--qlab-red); }
+.leave-editor-modal { border-top: 3px solid var(--accent); }
+.leave-editor-modal p { color: var(--text-dim); font-size: 14px; line-height: 1.5; }
+.leave-editor-modal .modal-actions { flex-wrap: wrap; }
+.leave-editor-modal #leaveEditorContinue { color: #ffd0d0; border-color: #8b4545; }
 
 .loading-overlay { z-index: 1100; background: rgba(5, 8, 6, 0.82); }
 .loading-dialog {
@@ -493,6 +498,8 @@ body.compact .shortcuts-hint kbd { font-size: 8px; padding: 1px 4px; }
     .editor-panel { width: 100%; min-height: 200px; max-height: 38vh; }
     footer { padding: 8px 12px; }
     .shortcuts-hint, .status-notes { display: none; }
+    .leave-editor-modal .modal-actions { flex-direction: column-reverse; }
+    .leave-editor-modal .modal-actions button { width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
