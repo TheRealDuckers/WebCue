@@ -1,12 +1,15 @@
-const CACHE_NAME = 'weblab-v6';
+const CACHE_NAME = 'weblab-v7';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './favicon.svg',
   './icon-192.svg',
-  './css/webcue.css',
-  './js/webcue.js'
+  './css/webcue.css?v=6',
+  './js/webcue.js?v=7',
+  './mobile.html',
+  './css/mobile.css',
+  './js/mobile.js'
 ];
 
 self.addEventListener('install', (event) => {

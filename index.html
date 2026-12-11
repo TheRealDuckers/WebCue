@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/webcue.css?v=4">
+    <link rel="stylesheet" href="css/webcue.css?v=6">
 </head>
 <body>
     <div class="launch-screen" id="launchScreen" role="status" aria-label="Starting WebCue">
@@ -62,9 +62,12 @@
                     <button id="btnUndo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><i class="fas fa-undo"></i></button>
                     <button id="btnRedo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><i class="fas fa-redo"></i></button>
                     <div class="header-divider"></div>
-                    <button id="btnNew" title="New Show" aria-label="New show"><i class="fas fa-plus"></i></button>
-                    <button id="btnOpen" title="Open" aria-label="Open show"><i class="fas fa-folder-open"></i></button>
-                    <button id="btnSave" title="Save" aria-label="Save show"><i class="fas fa-save"></i></button>
+                    <button class="header-tool-button" id="btnNew" title="New Show" aria-label="New show"><i class="fas fa-plus"></i><span>NEW</span></button>
+                    <button class="header-tool-button" id="btnOpen" title="Open show" aria-label="Open show"><i class="fas fa-folder-open"></i><span>OPEN</span></button>
+                    <button class="header-tool-button" id="btnSave" title="Save show" aria-label="Save show"><i class="fas fa-save"></i><span>SAVE</span></button>
+                    <button id="btnOutput" title="Open video and prompter output"><i class="fas fa-display"></i> OUTPUT</button>
+                    <button id="btnPrompter" title="Toggle text-only prompter output" aria-pressed="false"><i class="fas fa-align-left"></i> PROMPTER</button>
+                    <button id="btnShowMode" title="Lock show controls for performance" aria-pressed="false"><i class="fas fa-lock-open"></i> SHOW MODE</button>
                     <button id="btnSettings" title="Settings" aria-label="Settings"><i class="fas fa-cog"></i></button>
                 </div>
             </div>
@@ -74,6 +77,16 @@
                     <span class="header-cue-label">SELECTED CUE</span>
                     <span class="header-cue-name" id="headerCueName">No cue selected</span>
                     <span class="header-cue-desc" id="headerCueDesc">Select a cue to see its description.</span>
+                </div>
+                <div class="show-clocks" aria-label="Playback clocks">
+                    <div class="clock-card">
+                        <span class="clock-label">ELAPSED</span>
+                        <span class="status-time" id="statusTime">00:00</span>
+                    </div>
+                    <div class="clock-card clock-remaining">
+                        <span class="clock-label">REMAINING</span>
+                        <span class="status-countdown" id="countdownDisplay">--:--</span>
+                    </div>
                 </div>
                 <div class="transport-grid" aria-label="Playback controls">
                     <button class="btn-preview" id="btnPreview" title="Preview selected cue (Ctrl+Space)"><i class="fas fa-headphones"></i> PREVIEW</button>
@@ -141,6 +154,12 @@
                             <label>Media File</label>
                             <input type="file" id="cueFile" accept="audio/*,video/*">
                             <div class="file-input-display" id="fileDisplay">Select file...</div>
+                        </div>
+                        <div class="form-group" id="cueMarkersGroup" style="display: none;">
+                            <label>Timed Text / Prompts</label>
+                            <div class="marker-help">Add text at media playback times. The latest marker stays on screen until the next one.</div>
+                            <div id="cueMarkers"></div>
+                            <button class="marker-add" id="btnAddMarker" type="button"><i class="fas fa-plus"></i> ADD MARKER</button>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
@@ -228,8 +247,6 @@
                 <span id="autoSaveText"></span>
                 <div class="status-dot" id="loadDot"></div>
                 <span id="loadText">NOT LOADED</span>
-                <span class="status-time" id="statusTime">00:00.00</span>
-                <span class="status-countdown" id="countdownDisplay"></span>
             </div>
             <div class="shortcuts-hint">
                 <span><kbd>Space</kbd> GO</span>
@@ -303,8 +320,12 @@
             <div class="settings-section">
                 <h4>MIDI Input</h4>
                 <div class="midi-status"><div class="midi-status-dot" id="midiStatusDot"></div><span id="midiStatusText">Not available</span></div>
-                <div class="setting-row"><span>MIDI note for GO</span><input type="number" id="settingMidiNote" value="36" style="width: 60px;"></div>
-                <div class="setting-row"><span>MIDI note for STOP</span><input type="number" id="settingMidiStop" value="44" style="width: 60px;"></div>
+                <div class="setting-row midi-map-row"><span>MIDI note for GO</span><input type="number" id="settingMidiNote" min="0" max="127" value="36"><button class="midi-learn" data-midi-action="go">LEARN</button></div>
+                <div class="setting-row midi-map-row"><span>MIDI note for STOP</span><input type="number" id="settingMidiStop" min="0" max="127" value="44"><button class="midi-learn" data-midi-action="stop">LEARN</button></div>
+                <div class="setting-row midi-map-row"><span>Previous cue</span><input type="number" id="settingMidiPrevious" min="0" max="127"><button class="midi-learn" data-midi-action="previous">LEARN</button></div>
+                <div class="setting-row midi-map-row"><span>Next cue</span><input type="number" id="settingMidiNext" min="0" max="127"><button class="midi-learn" data-midi-action="next">LEARN</button></div>
+                <div class="setting-row midi-map-row"><span>Fade out</span><input type="number" id="settingMidiFade" min="0" max="127"><button class="midi-learn" data-midi-action="fade">LEARN</button></div>
+                <div class="setting-row midi-map-row"><span>Panic</span><input type="number" id="settingMidiPanic" min="0" max="127"><button class="midi-learn" data-midi-action="panic">LEARN</button></div>
             </div>
             <div class="settings-section">
                 <h4>WebSocket Remote</h4>
@@ -313,6 +334,14 @@
             </div>
             <div class="settings-section">
                 <h4>View</h4>
+                <div class="setting-row"><span>Font</span>
+                    <select id="settingFontFamily" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;font-family:inherit;border-radius:4px;">
+                        <option value="inconsolata">Inconsolata</option>
+                        <option value="system">System UI</option>
+                        <option value="arial">Arial</option>
+                        <option value="mono">Monospace</option>
+                    </select>
+                </div>
                 <div class="setting-row"><span>Theme</span>
                     <select id="settingTheme" style="background:var(--surface);border:1px solid var(--border);color:var(--text);padding:8px 12px;font-family:inherit;border-radius:4px;">
                         <option value="green">Green</option>
@@ -346,6 +375,6 @@
     <input type="file" id="fileInput" accept=".json" style="display: none;">
     <input type="file" id="mediaImportInput" accept="audio/*,video/*" multiple style="display: none;">
 
-    <script src="js/webcue.js?v=5"></script>
+    <script src="js/webcue.js?v=7"></script>
 </body>
 </html>

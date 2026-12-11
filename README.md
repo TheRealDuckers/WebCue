@@ -19,14 +19,20 @@ WebCue is a browser-based show-control app for theatre, live events, and present
 
 Use **Save** to download a show file. The desktop app also saves cue details in the browser as you work.
 
+On an audio or video cue, add timed text markers in the cue editor. **OUTPUT** opens a second display window; **PROMPTER** toggles between video output and a text-only view. Enable **SHOW MODE** before a performance to prevent accidental cue edits and reordering while keeping playback controls available.
+
 ## Desktop features
 
 - Audio, video, wait, command, QLC+, and group cues
 - Cue notes, colors, volume, looping, cue numbering, and go-to targets
+- Timed text markers on audio/video cues, with a separate video or prompter output window
+- Show mode locks show editing during a performance
+- Prominent elapsed and remaining clocks with high-contrast transport controls
+- Choose the UI font in Settings; the selection is shared with the mobile interface
 - Drag-and-drop cue reordering, media import, search, duplication, undo, and redo
 - Preview, stop, fade, and panic controls
 - Optional auto-advance, auto-save, themes, and compact layout
-- QLC+ lighting output, MIDI input, WebSocket control, and JSON-over-HTTP output
+- QLC+ lighting output, learnable MIDI controls, WebSocket control, and JSON-over-HTTP output
 - Installable PWA with cached app files for offline use
 
 Media files are included in exported show files, which can become large. The desktop browser's automatic save keeps cue details but omits media data. After reopening a show from browser storage, select its media files again before loading them.
@@ -52,7 +58,7 @@ The mobile app is a pared-down cue list for a phone or tablet. It supports basic
 ## Connections
 
 - **QLC+:** Enable its HTTP server, enter its URL in Settings, and create QLC+ cues with a universe, channel, and comma-separated DMX values.
-- **MIDI:** On a browser that supports Web MIDI, configure note numbers for GO and STOP in Settings. The defaults are 36 and 44.
+- **MIDI:** On a browser that supports Web MIDI, configure note numbers for GO and STOP in Settings. The defaults are 36 and 44. Use **LEARN** to map a controller note to GO, STOP, previous/next cue, fade, or panic.
 - **WebSocket:** Enable the option in Settings and run a WebSocket server on the same computer. WebCue connects to `ws://localhost:<port>`; it does not provide the server. Messages can use `go`, `stop`, `panic`, `fade`, or `fire` actions. The `fire` action takes a zero-based cue index.
 - **JSON over HTTP:** Configure a host and port in Settings to POST the cue number, name, and type when a cue is fired. This is an HTTP integration, not the OSC protocol.
 - **Command cue:** Sends an HTTP GET request to the URL entered for that cue.

@@ -1,6 +1,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 :root {
+    --ui-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --bg: #0d0d0d;
     --surface: #1a1a1a;
     --surface-hover: #252525;
@@ -16,7 +17,7 @@
 html, body { height: 100%; overflow: hidden; touch-action: manipulation; }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: var(--ui-font);
     background: var(--bg);
     color: var(--text);
     display: flex;
