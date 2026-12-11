@@ -648,6 +648,7 @@ function moveCueToNumber(fromIndex, targetNum) {
 function updateSelectedCue() {
     if (selectedCueIndex < 0) return;
     const cue = show.cues[selectedCueIndex];
+    cue.name = document.getElementById('cueName').value;
     cue.type = document.getElementById('cueType').value;
     cue.duration = parseFloat(document.getElementById('cueDuration').value) || 0;
     cue.fadeIn = parseFloat(document.getElementById('cueFadeIn').value) || 0;
@@ -663,6 +664,7 @@ function updateSelectedCue() {
     cue.crossfade = document.getElementById('cueCrossfade').checked;
     const selectedColor = document.querySelector('.color-badge.selected');
     if (selectedColor) cue.color = selectedColor.dataset.color;
+    pushHistory();
     renderCueList(); updateNotesDisplay(); updateSelectedCueInfo();
 }
 
