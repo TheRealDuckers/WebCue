@@ -97,7 +97,7 @@ function init() {
     setupKeyboardShortcuts();
     setupPWA();
     checkMobileView();
-    showStartupScreen();
+    handleNavigationUrl();
     setupMIDI();
     setupWebSocket();
     setupResizeHandle();
@@ -120,7 +120,67 @@ function checkMobileView() {
 
 function openMobileView() { window.location.href = 'mobile.html'; }
 
+function requestLeaveEditor(action) {
+    if (show.cues.length === 0 || showJsonDownloaded) {
+        action();
+        return;
+    }
+    pendingLeaveAction = action;
+    const modal = document.getElementById('leaveEditorModal');
+    leavePromptReturnFocus = document.activeElement;
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+    document.getElementById('leaveEditorStay').focus();
+}
+
+function closeLeaveEditorPrompt() {
+    document.getElementById('leaveEditorModal').classList.remove('active');
+    document.getElementById('leaveEditorModal').setAttribute('aria-hidden', 'true');
+    pendingLeaveAction = null;
+    if (leavePromptReturnFocus && leavePromptReturnFocus.isConnected) leavePromptReturnFocus.focus();
+    leavePromptReturnFocus = null;
+}
+
+function continueLeavingEditor(downloadFirst) {
+    const action = pendingLeaveAction;
+    closeLeaveEditorPrompt();
+    if (!action) return;
+    if (downloadFirst) {
+        saveShow();
+        setTimeout(action, 500);
+        return;
+    }
+    action();
+}
+
+function warnBeforeLeaving(event) {
+    if (allowPageLeave || show.cues.length === 0 || showJsonDownloaded) return;
+    event.preventDefault();
+    event.returnValue = '';
+}
+
 function showStartupScreen() { if (show.cues.length > 0) hideStartup(); }
+
+function handleNavigationUrl() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('start')) {
+        newShow();
+    } else if (params.has('loadshow')) {
+        showStartupScreen();
+        const modal = document.getElementById('loadShowModal');
+        modal.classList.add('active');
+        modal.setAttribute('aria-hidden', 'false');
+        document.getElementById('loadShowChoose').focus();
+    } else {
+        showStartupScreen();
+    }
+}
+
+function closeLoadShowPrompt() {
+    const modal = document.getElementById('loadShowModal');
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
+}
 
 function loadPrefs() {
     try { const saved = localStorage.getItem('webcue-prefs'); if (saved) prefs = { ...prefs, ...JSON.parse(saved) }; } catch (e) {}
@@ -189,6 +249,7 @@ function savePrefs() {
 }
 
 function pushHistory() {
+    showJsonDownloaded = false;
     history = history.slice(0, historyIndex + 1);
     history.push(JSON.parse(JSON.stringify(show, (k, v) => k === 'fileData' ? undefined : v)));
     if (history.length > 50) history.shift();
@@ -198,6 +259,7 @@ function pushHistory() {
 }
 
 function restoreShow(snap) {
+    showJsonDownloaded = false;
     show = JSON.parse(JSON.stringify(snap));
     for (const cue of show.cues) {
         if (fileStore[cue.id]) cue.fileData = fileStore[cue.id];
@@ -449,13 +511,80 @@ function setupEventListeners() {
     document.getElementById('settingsSave').addEventListener('click', () => { savePrefs(); document.getElementById('settingsModal').classList.remove('active'); });
     document.getElementById('qlcTestBtn').addEventListener('click', testQlcConnection);
     document.getElementById('qlcBlackoutBtn').addEventListener('click', qlcBlackout);
-    document.getElementById('btnMobileView').addEventListener('click', openMobileView);
+    document.getElementById('btnMobileView').addEventListener('click', () => {
+        document.getElementById('settingsModal').classList.remove('active');
+        document.getElementById('btnSettings').focus();
+        requestLeaveEditor(() => { allowPageLeave = true; openMobileView(); });
+    });
+    document.getElementById('loadShowChoose').addEventListener('click', openShow);
+    document.getElementById('loadShowCancel').addEventListener('click', closeLoadShowPrompt);
+    document.getElementById('loadShowModal').addEventListener('click', event => {
+        if (event.target.id === 'loadShowModal') closeLoadShowPrompt();
+    });
     document.getElementById('newShowClose').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowCancel').addEventListener('click', () => document.getElementById('newShowModal').classList.remove('active'));
     document.getElementById('newShowConfirm').addEventListener('click', newShow);
     document.getElementById('confirmDeleteClose').addEventListener('click', () => document.getElementById('confirmDeleteModal').classList.remove('active'));
     document.getElementById('confirmDeleteCancel').addEventListener('click', () => document.getElementById('confirmDeleteModal').classList.remove('active'));
     document.getElementById('confirmDeleteConfirm').addEventListener('click', confirmDelete);
+    document.getElementById('leaveEditorStay').addEventListener('click', closeLeaveEditorPrompt);
+    document.getElementById('leaveEditorContinue').addEventListener('click', () => continueLeavingEditor(false));
+    document.getElementById('leaveEditorDownload').addEventListener('click', () => continueLeavingEditor(true));
+    document.getElementById('leaveEditorModal').addEventListener('click', event => {
+        if (event.target.id === 'leaveEditorModal') closeLeaveEditorPrompt();
+    });
+
+    document.querySelectorAll('.startup-footer a').forEach(link => {
+        if (link.target === '_blank') return;
+        link.addEventListener('click', event => {
+            if (show.cues.length === 0 || showJsonDownloaded) return;
+            event.preventDefault();
+            const destination = link.href;
+            requestLeaveEditor(() => { allowPageLeave = true; window.location.href = destination; });
+        });
+    });
+
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    document.addEventListener('keydown', event => {
+        const loadModal = document.getElementById('loadShowModal');
+        if (loadModal.classList.contains('active')) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                closeLoadShowPrompt();
+            } else if (event.key === 'Tab') {
+                const buttons = Array.from(loadModal.querySelectorAll('button:not([disabled])'));
+                const first = buttons[0];
+                const last = buttons[buttons.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+            return;
+        }
+        const modal = document.getElementById('leaveEditorModal');
+        if (!modal.classList.contains('active')) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            closeLeaveEditorPrompt();
+        } else if (event.key === 'Tab') {
+            const buttons = Array.from(modal.querySelectorAll('button:not([disabled])'));
+            const first = buttons[0];
+            const last = buttons[buttons.length - 1];
+            if (event.shiftKey && document.activeElement === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        }
+    });
 
     showNameInput.addEventListener('input', e => { if (!showMode) { show.name = e.target.value; pushHistory(); } });
 
@@ -563,6 +692,7 @@ function setupEventListeners() {
     document.getElementById('fileInput').addEventListener('change', e => {
         const file = e.target.files[0];
         if (file) {
+            closeLoadShowPrompt();
             const reader = new FileReader();
             reader.onload = ev => {
                 try {
@@ -581,6 +711,7 @@ function setupEventListeners() {
             reader.readAsText(file);
         }
     });
+    document.getElementById('fileInput').addEventListener('cancel', closeLoadShowPrompt);
 }
 
 function setupKeyboardShortcuts() {
@@ -1062,9 +1193,7 @@ function goCue() {
     else if (show.cues.length > 0) { targetIndex = 0; selectedCueIndex = 0; }
     if (targetIndex >= 0 && targetIndex < show.cues.length) {
         fireCue(targetIndex);
-        nextCueIndex = targetIndex + 1;
-        selectedCueIndex = nextCueIndex;
-        if (selectedCueIndex >= show.cues.length) selectedCueIndex = show.cues.length - 1;
+        selectedCueIndex = nextCueIndex < show.cues.length ? nextCueIndex : targetIndex;
         renderCueList();
     }
 }
@@ -1262,7 +1391,13 @@ function panic() {
 
 function renderCueList() {
     cueCount.textContent = `(${show.cues.length})`;
-    if (show.cues.length === 0) { cueEmpty.style.display = 'flex'; loadHint.style.display = 'none'; cueList.querySelectorAll('.cue-item').forEach(el => el.remove()); return; }
+    if (show.cues.length === 0) {
+        cueEmpty.style.display = 'flex';
+        loadHint.style.display = 'none';
+        cueList.querySelectorAll('.cue-item').forEach(el => el.remove());
+        updateSelectedCueInfo();
+        return;
+    }
 
     if (!isLoaded && show.cues.some(c => c.type === 'audio' || c.type === 'video')) {
         loadHint.style.display = 'block';
@@ -1324,20 +1459,27 @@ function renderCueList() {
         item.addEventListener('dblclick', () => { selectedCueIndex = index; fireCue(index); });
         cueList.appendChild(item);
     });
+    updateSelectedCueInfo();
 }
 
 function updateSelectedCueInfo() {
-    const info = document.getElementById('headerCueInfo');
-    if (selectedCueIndex < 0 || !show.cues[selectedCueIndex]) {
-        document.getElementById('headerCueName').textContent = 'No cue selected';
-        document.getElementById('headerCueDesc').textContent = 'Select a cue to see its description.';
-        info.style.display = 'flex';
-        return;
+    const currentRow = document.getElementById('headerCurrentCue');
+    const currentCue = show.cues[runningCueIndex];
+    currentRow.hidden = !currentCue;
+    if (currentCue) {
+        document.getElementById('headerCurrentCueName').textContent = currentCue.name;
+        document.getElementById('headerCurrentCueDesc').textContent = currentCue.notes || `${currentCue.type.toUpperCase()} CUE`;
     }
-    const cue = show.cues[selectedCueIndex];
-    document.getElementById('headerCueName').textContent = cue.name;
-    document.getElementById('headerCueDesc').textContent = cue.notes || `${cue.type.toUpperCase()} CUE`;
-    info.style.display = 'flex';
+
+    const nextCueIndexToDisplay = runningCueIndex >= 0 && selectedCueIndex === runningCueIndex
+        ? nextCueIndex
+        : selectedCueIndex;
+    const nextCue = show.cues[nextCueIndexToDisplay];
+    document.getElementById('headerNextCueLabel').textContent = runningCueIndex >= 0 ? 'NEXT CUE' : 'SELECTED';
+    document.getElementById('headerNextCueName').textContent = nextCue ? nextCue.name : runningCueIndex >= 0 ? 'End of cue list' : 'No cue selected';
+    document.getElementById('headerNextCueDesc').textContent = nextCue
+        ? nextCue.notes || `${nextCue.type.toUpperCase()} CUE`
+        : runningCueIndex >= 0 ? 'No more cues' : 'Select a cue to see its description.';
 }
 
 function loadCueIntoEditor() {
@@ -1399,6 +1541,7 @@ function newShow() {
     if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
     stopCue();
     show = { name: 'Untitled Show', cues: [] }; showNameInput.value = show.name;
+    showJsonDownloaded = false;
     selectedCueIndex = -1; runningCueIndex = -1; nextCueIndex = 0; isLoaded = false; loadedCues.clear();
     audioElements = {}; videoElements = {}; activeVideoIndex = -1; loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
     history = [JSON.parse(JSON.stringify(show))]; historyIndex = 0; updateUndoRedoButtons();

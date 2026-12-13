@@ -74,9 +74,16 @@
             <div class="header-stage">
                 <button class="btn-go" id="btnGo" title="Fire selected cue (Space)"><i class="fas fa-play"></i><span>GO</span><kbd>SPACE</kbd></button>
                 <div class="header-cue-info" id="headerCueInfo" aria-live="polite">
-                    <span class="header-cue-label">SELECTED CUE</span>
-                    <span class="header-cue-name" id="headerCueName">No cue selected</span>
-                    <span class="header-cue-desc" id="headerCueDesc">Select a cue to see its description.</span>
+                    <div class="header-cue-row header-cue-current" id="headerCurrentCue" hidden>
+                        <span class="header-cue-label">PLAYING</span>
+                        <span class="header-cue-name" id="headerCurrentCueName"></span>
+                        <span class="header-cue-desc" id="headerCurrentCueDesc"></span>
+                    </div>
+                    <div class="header-cue-row header-cue-next" id="headerNextCue">
+                        <span class="header-cue-label" id="headerNextCueLabel">SELECTED</span>
+                        <span class="header-cue-name" id="headerNextCueName">No cue selected</span>
+                        <span class="header-cue-desc" id="headerNextCueDesc">Select a cue to see its description.</span>
+                    </div>
                 </div>
                 <div class="show-clocks" aria-label="Playback clocks">
                     <div class="clock-card">
@@ -269,6 +276,17 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="loadShowModal" role="dialog" aria-modal="true" aria-labelledby="loadShowTitle" aria-describedby="loadShowDescription" aria-hidden="true">
+        <div class="modal load-show-modal">
+            <h3 id="loadShowTitle">OPEN A SHOW</h3>
+            <p id="loadShowDescription">Choose a saved WebCue JSON show to open.</p>
+            <div class="modal-actions">
+                <button id="loadShowCancel">CANCEL</button>
+                <button class="btn-confirm" id="loadShowChoose"><i class="fas fa-folder-open"></i> CHOOSE SHOW FILE</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="confirmDeleteModal">
         <div class="modal">
             <h3>DELETE CUE <button class="modal-close" id="confirmDeleteClose">×</button></h3>
@@ -276,6 +294,18 @@
             <div class="modal-actions">
                 <button id="confirmDeleteCancel">CANCEL</button>
                 <button class="btn-danger" id="confirmDeleteConfirm">DELETE</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="leaveEditorModal" role="dialog" aria-modal="true" aria-labelledby="leaveEditorTitle" aria-describedby="leaveEditorDescription" aria-hidden="true">
+        <div class="modal leave-editor-modal">
+            <h3 id="leaveEditorTitle">DOWNLOAD YOUR SHOW?</h3>
+            <p id="leaveEditorDescription">Save a JSON copy of this show before leaving the editor. The download includes your cue details and any media files attached to the show.</p>
+            <div class="modal-actions">
+                <button id="leaveEditorStay">STAY HERE</button>
+                <button id="leaveEditorContinue">LEAVE WITHOUT DOWNLOADING</button>
+                <button class="btn-confirm" id="leaveEditorDownload">DOWNLOAD &amp; LEAVE</button>
             </div>
         </div>
     </div>
