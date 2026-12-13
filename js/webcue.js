@@ -785,6 +785,7 @@ function updateSelectedCue() {
     if (selectedCueIndex < 0) return;
     showJsonDownloaded = false;
     const cue = show.cues[selectedCueIndex];
+    cue.name = document.getElementById('cueName').value;
     cue.type = document.getElementById('cueType').value;
     cue.duration = parseFloat(document.getElementById('cueDuration').value) || 0;
     cue.fadeIn = parseFloat(document.getElementById('cueFadeIn').value) || 0;
@@ -834,9 +835,7 @@ function goCue() {
     else if (show.cues.length > 0) { targetIndex = 0; selectedCueIndex = 0; }
     if (targetIndex >= 0 && targetIndex < show.cues.length) {
         fireCue(targetIndex);
-        nextCueIndex = targetIndex + 1;
-        selectedCueIndex = nextCueIndex;
-        if (selectedCueIndex >= show.cues.length) selectedCueIndex = show.cues.length - 1;
+        selectedCueIndex = nextCueIndex < show.cues.length ? nextCueIndex : targetIndex;
         renderCueList();
     }
 }
@@ -1023,7 +1022,13 @@ function panic() {
 
 function renderCueList() {
     cueCount.textContent = `(${show.cues.length})`;
-    if (show.cues.length === 0) { cueEmpty.style.display = 'flex'; loadHint.style.display = 'none'; cueList.querySelectorAll('.cue-item').forEach(el => el.remove()); return; }
+    if (show.cues.length === 0) {
+        cueEmpty.style.display = 'flex';
+        loadHint.style.display = 'none';
+        cueList.querySelectorAll('.cue-item').forEach(el => el.remove());
+        updateSelectedCueInfo();
+        return;
+    }
 
     if (!isLoaded && show.cues.some(c => c.type === 'audio' || c.type === 'video')) {
         loadHint.style.display = 'block';
@@ -1083,20 +1088,27 @@ function renderCueList() {
         item.addEventListener('dblclick', () => { selectedCueIndex = index; fireCue(index); });
         cueList.appendChild(item);
     });
+    updateSelectedCueInfo();
 }
 
 function updateSelectedCueInfo() {
-    const info = document.getElementById('headerCueInfo');
-    if (selectedCueIndex < 0 || !show.cues[selectedCueIndex]) {
-        document.getElementById('headerCueName').textContent = 'No cue selected';
-        document.getElementById('headerCueDesc').textContent = 'Select a cue to see its description.';
-        info.style.display = 'flex';
-        return;
+    const currentRow = document.getElementById('headerCurrentCue');
+    const currentCue = show.cues[runningCueIndex];
+    currentRow.hidden = !currentCue;
+    if (currentCue) {
+        document.getElementById('headerCurrentCueName').textContent = currentCue.name;
+        document.getElementById('headerCurrentCueDesc').textContent = currentCue.notes || `${currentCue.type.toUpperCase()} CUE`;
     }
-    const cue = show.cues[selectedCueIndex];
-    document.getElementById('headerCueName').textContent = cue.name;
-    document.getElementById('headerCueDesc').textContent = cue.notes || `${cue.type.toUpperCase()} CUE`;
-    info.style.display = 'flex';
+
+    const nextCueIndexToDisplay = runningCueIndex >= 0 && selectedCueIndex === runningCueIndex
+        ? nextCueIndex
+        : selectedCueIndex;
+    const nextCue = show.cues[nextCueIndexToDisplay];
+    document.getElementById('headerNextCueLabel').textContent = runningCueIndex >= 0 ? 'NEXT CUE' : 'SELECTED';
+    document.getElementById('headerNextCueName').textContent = nextCue ? nextCue.name : runningCueIndex >= 0 ? 'End of cue list' : 'No cue selected';
+    document.getElementById('headerNextCueDesc').textContent = nextCue
+        ? nextCue.notes || `${nextCue.type.toUpperCase()} CUE`
+        : runningCueIndex >= 0 ? 'No more cues' : 'Select a cue to see its description.';
 }
 
 function loadCueIntoEditor() {

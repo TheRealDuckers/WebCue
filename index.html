@@ -25,7 +25,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inconsolata:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="css/webcue.css?v=6">
+    <link rel="stylesheet" href="css/webcue.css?v=7">
 </head>
 <body>
     <div class="launch-screen" id="launchScreen" role="status" aria-label="Starting WebCue">
@@ -71,9 +71,16 @@
             <div class="header-stage">
                 <button class="btn-go" id="btnGo" title="Fire selected cue (Space)"><i class="fas fa-play"></i><span>GO</span><kbd>SPACE</kbd></button>
                 <div class="header-cue-info" id="headerCueInfo" aria-live="polite">
-                    <span class="header-cue-label">SELECTED CUE</span>
-                    <span class="header-cue-name" id="headerCueName">No cue selected</span>
-                    <span class="header-cue-desc" id="headerCueDesc">Select a cue to see its description.</span>
+                    <div class="header-cue-row header-cue-current" id="headerCurrentCue" hidden>
+                        <span class="header-cue-label">PLAYING</span>
+                        <span class="header-cue-name" id="headerCurrentCueName"></span>
+                        <span class="header-cue-desc" id="headerCurrentCueDesc"></span>
+                    </div>
+                    <div class="header-cue-row header-cue-next" id="headerNextCue">
+                        <span class="header-cue-label" id="headerNextCueLabel">SELECTED</span>
+                        <span class="header-cue-name" id="headerNextCueName">No cue selected</span>
+                        <span class="header-cue-desc" id="headerNextCueDesc">Select a cue to see its description.</span>
+                    </div>
                 </div>
                 <div class="transport-grid" aria-label="Playback controls">
                     <button class="btn-preview" id="btnPreview" title="Preview selected cue (Ctrl+Space)"><i class="fas fa-headphones"></i> PREVIEW</button>
@@ -369,6 +376,6 @@
     <input type="file" id="fileInput" accept=".json" style="display: none;">
     <input type="file" id="mediaImportInput" accept="audio/*,video/*" multiple style="display: none;">
 
-    <script src="js/webcue.js?v=8"></script>
+    <script src="js/webcue.js?v=9"></script>
 </body>
 </html>
