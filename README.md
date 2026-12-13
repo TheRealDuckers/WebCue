@@ -27,13 +27,21 @@
 
 ## Get started
 
-1. Open [WebCue](https://webcue.duckers.dev/) and choose **New Show**, or open a saved show file.
-2. Select **+** to add a cue. Give it a name, choose its type, and fill in the cue details.
-3. To add media, choose files for audio or video cues, or drop multiple files into the cue list to create a cue for each one.
-4. Before the performance, select **LOAD** and wait for media preparation to finish.
-5. Select a cue and press **GO** or **Space** to run it. GO advances the selection to the next cue.
+On an audio or video cue, add timed text markers in the cue editor. **OUTPUT** opens a second display window; **PROMPTER** toggles between video output and a text-only view. Enable **SHOW MODE** before a performance to prevent accidental cue edits and reordering while keeping playback controls available.
 
-The editor saves cue details in your browser as you work. Use **Save** to download a JSON show file as a portable backup. WebCue also offers a download before you leave the editor with changes that have not been exported.
+## Desktop features
+
+- Audio, video, wait, command, QLC+, and group cues
+- Cue notes, colors, volume, looping, cue numbering, and go-to targets
+- Timed text markers on audio/video cues, with a separate video or prompter output window
+- Show mode locks show editing during a performance
+- Prominent elapsed and remaining clocks with high-contrast transport controls
+- Choose the UI font in Settings; the selection is shared with the mobile interface
+- Drag-and-drop cue reordering, media import, search, duplication, undo, and redo
+- Preview, stop, fade, and panic controls
+- Optional auto-advance, auto-save, themes, and compact layout
+- QLC+ lighting output, learnable MIDI controls, WebSocket control, and JSON-over-HTTP output
+- Installable PWA with cached app files for offline use
 
 ## What you can do
 
@@ -90,7 +98,11 @@ For example, open [webcue.duckers.dev/?start](https://webcue.duckers.dev/?start)
 
 ## Saving and media
 
-Exported JSON show files include their media and can become large. Browser auto-save keeps cue details but does not keep media data. If you reopen a show from browser storage, select its media files again before loading it.
+- **QLC+:** Enable its HTTP server, enter its URL in Settings, and create QLC+ cues with a universe, channel, and comma-separated DMX values.
+- **MIDI:** On a browser that supports Web MIDI, configure note numbers for GO and STOP in Settings. The defaults are 36 and 44. Use **LEARN** to map a controller note to GO, STOP, previous/next cue, fade, or panic.
+- **WebSocket:** Enable the option in Settings and run a WebSocket server on the same computer. WebCue connects to `ws://localhost:<port>`; it does not provide the server. Messages can use `go`, `stop`, `panic`, `fade`, or `fire` actions. The `fire` action takes a zero-based cue index.
+- **JSON over HTTP:** Configure a host and port in Settings to POST the cue number, name, and type when a cue is fired. This is an HTTP integration, not the OSC protocol.
+- **Command cue:** Sends an HTTP GET request to the URL entered for that cue.
 
 ## Run locally
 

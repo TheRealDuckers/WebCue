@@ -20,6 +20,24 @@ const el = {
     volDisplay: document.getElementById('volDisplay')
 };
 
+const mobileFontFamilies = {
+    inconsolata: "'Inconsolata', monospace",
+    system: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    arial: "Arial, Helvetica, sans-serif",
+    mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+};
+
+function applySavedFont() {
+    try {
+        const preferences = JSON.parse(localStorage.getItem('webcue-prefs') || '{}');
+        const fontFamily = mobileFontFamilies[preferences.fontFamily];
+        if (fontFamily) document.documentElement.style.setProperty('--ui-font', fontFamily);
+    } catch (error) {
+        console.error('Unable to load saved font preference:', error);
+    }
+}
+
+applySavedFont();
 load();
 
 function load() {

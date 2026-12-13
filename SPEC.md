@@ -11,6 +11,8 @@ WebCue is a static, browser-based show-control application for theatre, live eve
 
 ## Desktop interface
 
+The header displays large elapsed and remaining clocks alongside the GO and transport controls.
+
 The desktop header contains the show name and file tools, a large GO control, the selected cue name and notes, and a grid of preview and transport controls. Below it, the cue list and editor sit side by side. The divider between them can be dragged to change the editor width. A status bar shows playback and loading state.
 
 The interface supports dark green, blue, amber, and purple accent themes, plus a compact layout. At narrow widths, the cue list and editor stack vertically.
@@ -25,6 +27,8 @@ The interface supports dark green, blue, amber, and purple accent themes, plus a
 - **Group:** Fires supported child media and output cues together.
 
 Cues also support names, notes, colors, volume, loop settings, cue numbering, and a go-to cue number. The editor includes a fade-in field, but fade-in is not currently applied during playback. Fade-out is used by the FADE and crossfade controls.
+
+Audio and video cues can contain timed text markers. A separate output window can show video with marker text overlaid or switch to a text-only prompter. Show mode disables show editing and cue reordering while leaving cue selection and playback controls available.
 
 ## Playback and cue management
 
@@ -55,7 +59,7 @@ Cues also support names, notes, colors, volume, loop settings, cue numbering, an
 ## Integrations
 
 - **QLC+:** Sends a 513-byte DMX payload to the configured QLC+ `/dmx` endpoint. Settings also provide a connection test and blackout action.
-- **MIDI input:** Uses Web MIDI note-on messages for GO and STOP. The default note numbers are 36 and 44.
+- **MIDI input:** Uses Web MIDI note-on messages for GO and STOP (default notes 36 and 44), plus learnable mappings for previous/next cue selection, fade, and panic.
 - **WebSocket control:** Connects to a WebSocket server at `ws://localhost:<port>`. The server is external to this app. Supported actions are `go`, `stop`, `panic`, `fade`, and `fire` with a zero-based cue index.
 - **JSON over HTTP:** Posts the cue number, name, and type to the configured host and port when an ordinary cue is fired. This is not OSC protocol output.
 

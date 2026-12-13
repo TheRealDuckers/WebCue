@@ -8,12 +8,22 @@ let audioElements = {};
 let videoElements = {};
 let fileStore = {};
 let startTime = 0;
-let showJsonDownloaded = false;
-let pendingLeaveAction = null;
-let leavePromptReturnFocus = null;
-let allowPageLeave = false;
-let prefs = { spaceFiresNext: true, autoAdvance: false, autoSave: true, defaultCrossfade: false, qlcUrl: '', oscHost: '', oscPort: 0, mobileView: false, midiNote: 36, midiStop: 44, wsRemote: false, wsPort: 8080, compactMode: false, theme: 'green' };
+let prefs = { spaceFiresNext: true, autoAdvance: false, autoSave: true, defaultCrossfade: false, qlcUrl: '', oscHost: '', oscPort: 0, mobileView: false, midiNote: 36, midiStop: 44, midiPrevious: null, midiNext: null, midiFade: null, midiPanic: null, wsRemote: false, wsPort: 8080, compactMode: false, theme: 'green' };
 let deferredPrompt = null;
+let showMode = false;
+let midiAccess = null;
+let midiLearnAction = '';
+let outputWindow = null;
+let outputMode = 'video';
+let lastOutputText = '';
+let lastOutputTitle = '';
+let activeVideoIndex = -1;
+const uiFontFamilies = {
+    inconsolata: "'Inconsolata', monospace",
+    system: "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    arial: "Arial, Helvetica, sans-serif",
+    mono: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+};
 
 const cueList = document.getElementById('cueList');
 const cueEmpty = document.getElementById('cueEmpty');
@@ -70,10 +80,17 @@ function applyCompactMode() {
     document.body.classList.toggle('compact', prefs.compactMode);
 }
 
+function applyFontFamily() {
+    const fontFamily = uiFontFamilies[prefs.fontFamily] || uiFontFamilies.inconsolata;
+    document.documentElement.style.setProperty('--ui-font', fontFamily);
+    if (outputWindow && !outputWindow.closed) outputWindow.document.body.style.fontFamily = fontFamily;
+}
+
 function init() {
     loadPrefs();
     applyTheme();
     applyCompactMode();
+    applyFontFamily();
     loadFromLocalStorage();
     renderCueList();
     setupEventListeners();
@@ -84,6 +101,8 @@ function init() {
     setupMIDI();
     setupWebSocket();
     setupResizeHandle();
+    setupOutputWindowTracking();
+    applyShowMode();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         setTimeout(dismissLaunchScreen, 100);
     } else {
@@ -165,6 +184,7 @@ function closeLoadShowPrompt() {
 
 function loadPrefs() {
     try { const saved = localStorage.getItem('webcue-prefs'); if (saved) prefs = { ...prefs, ...JSON.parse(saved) }; } catch (e) {}
+    if (!uiFontFamilies[prefs.fontFamily]) prefs.fontFamily = 'inconsolata';
     document.getElementById('settingNextCue').checked = prefs.spaceFiresNext;
     document.getElementById('settingAutoAdvance').checked = prefs.autoAdvance;
     document.getElementById('settingAutoSave').checked = prefs.autoSave;
@@ -175,13 +195,27 @@ function loadPrefs() {
     document.getElementById('settingMobileView').checked = prefs.mobileView || false;
     document.getElementById('settingCompactMode').checked = prefs.compactMode || false;
     document.getElementById('settingTheme').value = prefs.theme || 'green';
-    document.getElementById('settingMidiNote').value = prefs.midiNote || 36;
-    document.getElementById('settingMidiStop').value = prefs.midiStop || 44;
+    document.getElementById('settingFontFamily').value = prefs.fontFamily;
+    document.getElementById('settingMidiNote').value = prefs.midiNote ?? 36;
+    document.getElementById('settingMidiStop').value = prefs.midiStop ?? 44;
+    document.getElementById('settingMidiPrevious').value = prefs.midiPrevious ?? '';
+    document.getElementById('settingMidiNext').value = prefs.midiNext ?? '';
+    document.getElementById('settingMidiFade').value = prefs.midiFade ?? '';
+    document.getElementById('settingMidiPanic').value = prefs.midiPanic ?? '';
     document.getElementById('settingWsRemote').checked = prefs.wsRemote || false;
     document.getElementById('settingWsPort').value = prefs.wsPort || 8080;
 }
 
 function savePrefs() {
+    const midiSettingIds = ['settingMidiNote', 'settingMidiStop', 'settingMidiPrevious', 'settingMidiNext', 'settingMidiFade', 'settingMidiPanic'];
+    const invalidMidiSetting = midiSettingIds.some(id => {
+        const value = document.getElementById(id).value;
+        if (value === '') return false;
+        const note = Number(value);
+        return !Number.isInteger(note) || note < 0 || note > 127;
+    });
+    if (invalidMidiSetting) { showToast('MIDI NOTES MUST BE BETWEEN 0 AND 127'); return; }
+
     prefs.spaceFiresNext = document.getElementById('settingNextCue').checked;
     prefs.autoAdvance = document.getElementById('settingAutoAdvance').checked;
     prefs.autoSave = document.getElementById('settingAutoSave').checked;
@@ -192,13 +226,24 @@ function savePrefs() {
     prefs.mobileView = document.getElementById('settingMobileView').checked;
     prefs.compactMode = document.getElementById('settingCompactMode').checked;
     prefs.theme = document.getElementById('settingTheme').value;
-    prefs.midiNote = parseInt(document.getElementById('settingMidiNote').value) || 36;
-    prefs.midiStop = parseInt(document.getElementById('settingMidiStop').value) || 44;
+    prefs.fontFamily = uiFontFamilies[document.getElementById('settingFontFamily').value] ? document.getElementById('settingFontFamily').value : 'inconsolata';
+    const readMidiNote = id => {
+        const value = document.getElementById(id).value;
+        if (value === '') return null;
+        return Number(value);
+    };
+    prefs.midiNote = readMidiNote('settingMidiNote') ?? 36;
+    prefs.midiStop = readMidiNote('settingMidiStop') ?? 44;
+    prefs.midiPrevious = readMidiNote('settingMidiPrevious');
+    prefs.midiNext = readMidiNote('settingMidiNext');
+    prefs.midiFade = readMidiNote('settingMidiFade');
+    prefs.midiPanic = readMidiNote('settingMidiPanic');
     prefs.wsRemote = document.getElementById('settingWsRemote').checked;
     prefs.wsPort = parseInt(document.getElementById('settingWsPort').value) || 8080;
     localStorage.setItem('webcue-prefs', JSON.stringify(prefs));
     applyTheme();
     applyCompactMode();
+    applyFontFamily();
     if (prefs.wsRemote) setupWebSocket(); else if (wsServer) { wsServer.close(); wsServer = null; }
     showToast('SETTINGS SAVED');
 }
@@ -226,14 +271,14 @@ function restoreShow(snap) {
 }
 
 function undo() {
-    if (historyIndex <= 0) return;
+    if (showMode || historyIndex <= 0) return;
     historyIndex--;
     restoreShow(history[historyIndex]);
     showToast('UNDO');
 }
 
 function redo() {
-    if (historyIndex >= history.length - 1) return;
+    if (showMode || historyIndex >= history.length - 1) return;
     historyIndex++;
     restoreShow(history[historyIndex]);
     showToast('REDO');
@@ -319,21 +364,81 @@ function setupPWA() {
 function setupMIDI() {
     if (!navigator.requestMIDIAccess) return;
     navigator.requestMIDIAccess().then(access => {
+        midiAccess = access;
         const dot = document.getElementById('midiStatusDot');
         const txt = document.getElementById('midiStatusText');
         dot.classList.add('connected');
         txt.textContent = 'MIDI ready';
-        for (const input of access.inputs.values()) {
-            input.onmidimessage = msg => {
-                if (msg.data.length < 3) return;
-                const [status, note, velocity] = msg.data;
-                if (status === 144 && velocity > 0) {
-                    if (note === prefs.midiNote) goCue();
-                    else if (note === prefs.midiStop) stopCue();
-                }
-            };
-        }
-    }).catch(() => {});
+        bindMidiInputs();
+        access.addEventListener('statechange', bindMidiInputs);
+    }).catch(error => {
+        console.error('Unable to access MIDI devices:', error);
+        document.getElementById('midiStatusText').textContent = 'MIDI unavailable';
+    });
+}
+
+function bindMidiInputs() {
+    if (!midiAccess) return;
+    for (const input of midiAccess.inputs.values()) input.onmidimessage = handleMidiMessage;
+}
+
+const midiActionSettings = {
+    go: { preference: 'midiNote', input: 'settingMidiNote', label: 'GO' },
+    stop: { preference: 'midiStop', input: 'settingMidiStop', label: 'STOP' },
+    previous: { preference: 'midiPrevious', input: 'settingMidiPrevious', label: 'PREVIOUS CUE' },
+    next: { preference: 'midiNext', input: 'settingMidiNext', label: 'NEXT CUE' },
+    fade: { preference: 'midiFade', input: 'settingMidiFade', label: 'FADE OUT' },
+    panic: { preference: 'midiPanic', input: 'settingMidiPanic', label: 'PANIC' }
+};
+
+function armMidiLearn(action) {
+    if (!midiAccess) { showToast('MIDI IS NOT AVAILABLE'); return; }
+    if (!midiActionSettings[action]) return;
+    midiLearnAction = action;
+    document.querySelectorAll('.midi-learn').forEach(button => {
+        const learning = button.dataset.midiAction === action;
+        button.classList.toggle('learning', learning);
+        button.textContent = learning ? 'PRESS KEY' : 'LEARN';
+    });
+    document.getElementById('midiStatusText').textContent = `Press a MIDI note for ${midiActionSettings[action].label}`;
+}
+
+function handleMidiMessage(message) {
+    if (!message.data || message.data.length < 3) return;
+    const [status, note, velocity] = message.data;
+    if ((status & 0xf0) !== 0x90 || velocity === 0) return;
+
+    if (midiLearnAction) {
+        const action = midiLearnAction;
+        const setting = midiActionSettings[action];
+        midiLearnAction = '';
+        prefs[setting.preference] = note;
+        document.getElementById(setting.input).value = note;
+        document.querySelectorAll('.midi-learn').forEach(button => {
+            button.classList.remove('learning');
+            button.textContent = 'LEARN';
+        });
+        document.getElementById('midiStatusText').textContent = 'MIDI ready';
+        localStorage.setItem('webcue-prefs', JSON.stringify(prefs));
+        showToast(`${setting.label} MIDI NOTE SET`);
+        return;
+    }
+
+    if (note === prefs.midiNote) goCue();
+    else if (note === prefs.midiStop) stopCue();
+    else if (prefs.midiPrevious !== null && note === prefs.midiPrevious) stepCueSelection(-1);
+    else if (prefs.midiNext !== null && note === prefs.midiNext) stepCueSelection(1);
+    else if (prefs.midiFade !== null && note === prefs.midiFade) fadeOutCue();
+    else if (prefs.midiPanic !== null && note === prefs.midiPanic) panic();
+}
+
+function stepCueSelection(direction) {
+    if (show.cues.length === 0) return;
+    const current = selectedCueIndex < 0 ? (direction > 0 ? -1 : show.cues.length) : selectedCueIndex;
+    selectedCueIndex = Math.max(0, Math.min(show.cues.length - 1, current + direction));
+    renderCueList();
+    loadCueIntoEditor();
+    scrollToSelected();
 }
 
 function setupWebSocket() {
@@ -395,10 +500,13 @@ function setupEventListeners() {
     document.getElementById('btnMoveUp').addEventListener('click', moveCueUp);
     document.getElementById('btnMoveDown').addEventListener('click', moveCueDown);
 
-    document.getElementById('btnNew').addEventListener('click', () => document.getElementById('newShowModal').classList.add('active'));
+    document.getElementById('btnNew').addEventListener('click', () => { if (!showMode) document.getElementById('newShowModal').classList.add('active'); });
     document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileInput').click());
     document.getElementById('btnSave').addEventListener('click', saveShow);
     document.getElementById('btnSettings').addEventListener('click', () => document.getElementById('settingsModal').classList.add('active'));
+    document.getElementById('btnOutput').addEventListener('click', openOutputWindow);
+    document.getElementById('btnPrompter').addEventListener('click', togglePrompterMode);
+    document.getElementById('btnShowMode').addEventListener('click', toggleShowMode);
     document.getElementById('settingsClose').addEventListener('click', () => document.getElementById('settingsModal').classList.remove('active'));
     document.getElementById('settingsSave').addEventListener('click', () => { savePrefs(); document.getElementById('settingsModal').classList.remove('active'); });
     document.getElementById('qlcTestBtn').addEventListener('click', testQlcConnection);
@@ -478,7 +586,7 @@ function setupEventListeners() {
         }
     });
 
-    showNameInput.addEventListener('input', e => { show.name = e.target.value; pushHistory(); });
+    showNameInput.addEventListener('input', e => { if (!showMode) { show.name = e.target.value; pushHistory(); } });
 
     document.getElementById('searchInput').addEventListener('input', e => {
         searchQuery = e.target.value.toLowerCase();
@@ -500,12 +608,17 @@ function setupEventListeners() {
     document.getElementById('cueLoop').addEventListener('change', updateSelectedCue);
     document.getElementById('cueCrossfade').addEventListener('change', updateSelectedCue);
     document.getElementById('groupChildren').addEventListener('change', updateGroupChildren);
+    document.getElementById('btnAddMarker').addEventListener('click', addTimedMarker);
+    document.querySelectorAll('.midi-learn').forEach(button => {
+        button.addEventListener('click', () => armMidiLearn(button.dataset.midiAction));
+    });
 
     document.getElementById('cueType').addEventListener('change', e => {
         document.getElementById('fileGroup').style.display = 'none';
         document.getElementById('commandGroup').style.display = 'none';
         document.getElementById('qlcGroup').style.display = 'none';
         document.getElementById('groupChildrenGroup').style.display = 'none';
+        document.getElementById('cueMarkersGroup').style.display = ['audio', 'video'].includes(e.target.value) ? 'block' : 'none';
         if (e.target.value === 'audio' || e.target.value === 'video') document.getElementById('fileGroup').style.display = 'block';
         else if (e.target.value === 'command') document.getElementById('commandGroup').style.display = 'block';
         else if (e.target.value === 'qlc') document.getElementById('qlcGroup').style.display = 'block';
@@ -514,6 +627,7 @@ function setupEventListeners() {
     });
 
     document.getElementById('cueFile').addEventListener('change', e => {
+        if (showMode) { e.target.value = ''; return; }
         const file = e.target.files[0];
         if (file) {
             document.getElementById('fileDisplay').textContent = file.name.substring(0, 24);
@@ -542,6 +656,7 @@ function setupEventListeners() {
     });
 
     document.getElementById('colorPicker').addEventListener('click', e => {
+        if (showMode) return;
         if (e.target.classList.contains('color-badge')) {
             document.querySelectorAll('.color-badge').forEach(b => b.classList.remove('selected'));
             e.target.classList.add('selected');
@@ -570,6 +685,7 @@ function setupEventListeners() {
     cueListEl.addEventListener('drop', e => {
         e.preventDefault();
         dropOverlay.classList.remove('show');
+        if (showMode) return;
         if (e.dataTransfer.files.length > 0) handleMediaFiles(e.dataTransfer.files);
     });
 
@@ -580,8 +696,9 @@ function setupEventListeners() {
             const reader = new FileReader();
             reader.onload = ev => {
                 try {
+                    stopCue();
                     show = JSON.parse(ev.target.result);
-                    showJsonDownloaded = false;
+                    ensureCueMarkers();
                     showNameInput.value = show.name;
                     selectedCueIndex = -1; runningCueIndex = -1; isLoaded = false;
                     audioElements = {}; videoElements = {}; loadedCues.clear();
@@ -612,9 +729,9 @@ function setupKeyboardShortcuts() {
         else if (e.code === 'ArrowDown') { e.preventDefault(); if (selectedCueIndex < show.cues.length - 1) { selectedCueIndex++; renderCueList(); loadCueIntoEditor(); scrollToSelected(); } }
         else if (e.code === 'ArrowUp') { e.preventDefault(); if (selectedCueIndex > 0) { selectedCueIndex--; renderCueList(); loadCueIntoEditor(); scrollToSelected(); } }
         else if (e.code === 'Enter' && selectedCueIndex >= 0) { e.preventDefault(); fireCue(selectedCueIndex); }
-        else if (e.code === 'Delete' && selectedCueIndex >= 0) { e.preventDefault(); showDeleteConfirm(); }
-        else if (e.ctrlKey && e.code === 'KeyZ') { e.preventDefault(); undo(); }
-        else if (e.ctrlKey && e.code === 'KeyY') { e.preventDefault(); redo(); }
+        else if (e.code === 'Delete' && selectedCueIndex >= 0 && !showMode) { e.preventDefault(); showDeleteConfirm(); }
+        else if (e.ctrlKey && e.code === 'KeyZ' && !showMode) { e.preventDefault(); undo(); }
+        else if (e.ctrlKey && e.code === 'KeyY' && !showMode) { e.preventDefault(); redo(); }
     });
 }
 
@@ -624,7 +741,7 @@ function scrollToSelected() {
 }
 
 function moveCueUp() {
-    if (selectedCueIndex <= 0) return;
+    if (showMode || selectedCueIndex <= 0) return;
     const tmp = show.cues[selectedCueIndex];
     show.cues[selectedCueIndex] = show.cues[selectedCueIndex - 1];
     show.cues[selectedCueIndex - 1] = tmp;
@@ -633,7 +750,7 @@ function moveCueUp() {
 }
 
 function moveCueDown() {
-    if (selectedCueIndex >= show.cues.length - 1) return;
+    if (showMode || selectedCueIndex >= show.cues.length - 1) return;
     const tmp = show.cues[selectedCueIndex];
     show.cues[selectedCueIndex] = show.cues[selectedCueIndex + 1];
     show.cues[selectedCueIndex + 1] = tmp;
@@ -642,6 +759,7 @@ function moveCueDown() {
 }
 
 function importMedia() {
+    if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
     document.getElementById('mediaImportInput').click();
 }
 
@@ -657,6 +775,7 @@ function readFileAsDataURL(file, onProgress) {
 }
 
 async function handleMediaFiles(files) {
+    if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
     const mediaFiles = Array.from(files).filter(file => file.type.startsWith('audio/') || file.type.startsWith('video/'));
     const total = mediaFiles.length;
     if (total === 0) { showToast('NO MEDIA FILES'); return; }
@@ -694,7 +813,8 @@ async function handleMediaFiles(files) {
                     color: 'green',
                     loop: false,
                     crossfade: prefs.defaultCrossfade,
-                    children: []
+                    children: [],
+                    markers: []
                 });
                 imported++;
             } catch (error) {
@@ -717,6 +837,7 @@ async function handleMediaFiles(files) {
 }
 
 function addCue() {
+    if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
     const parentIndex = selectedCueIndex >= 0 && show.cues[selectedCueIndex].type === 'group' ? selectedCueIndex : -1;
     show.cues.push({
         id: Date.now(),
@@ -735,7 +856,8 @@ function addCue() {
         color: 'green',
         loop: false,
         crossfade: prefs.defaultCrossfade,
-        children: []
+        children: [],
+        markers: []
     });
     selectedCueIndex = show.cues.length - 1;
     pushHistory(); renderCueList(); loadCueIntoEditor(); showToast('CUE ADDED');
@@ -743,7 +865,7 @@ function addCue() {
 }
 
 function duplicateCue() {
-    if (selectedCueIndex < 0) return;
+    if (showMode || selectedCueIndex < 0) return;
     const cue = JSON.parse(JSON.stringify(show.cues[selectedCueIndex]));
     cue.id = Date.now();
     cue.name = cue.name + ' copy';
@@ -753,13 +875,14 @@ function duplicateCue() {
 }
 
 function showDeleteConfirm() {
-    if (selectedCueIndex < 0) return;
+    if (showMode || selectedCueIndex < 0) return;
     pendingDeleteIndex = selectedCueIndex;
     document.getElementById('deleteCueName').textContent = show.cues[selectedCueIndex].name;
     document.getElementById('confirmDeleteModal').classList.add('active');
 }
 
 function confirmDelete() {
+    if (showMode) return;
     document.getElementById('confirmDeleteModal').classList.remove('active');
     const index = pendingDeleteIndex;
     show.cues.splice(index, 1);
@@ -772,6 +895,7 @@ function confirmDelete() {
 }
 
 function moveCueToNumber(fromIndex, targetNum) {
+    if (showMode) return;
     if (fromIndex < 0 || fromIndex >= show.cues.length) return;
     const toIndex = Math.max(0, Math.min(targetNum - 1, show.cues.length - 1));
     if (fromIndex === toIndex) return;
@@ -782,8 +906,7 @@ function moveCueToNumber(fromIndex, targetNum) {
 }
 
 function updateSelectedCue() {
-    if (selectedCueIndex < 0) return;
-    showJsonDownloaded = false;
+    if (showMode || selectedCueIndex < 0) return;
     const cue = show.cues[selectedCueIndex];
     cue.name = document.getElementById('cueName').value;
     cue.type = document.getElementById('cueType').value;
@@ -801,11 +924,85 @@ function updateSelectedCue() {
     cue.crossfade = document.getElementById('cueCrossfade').checked;
     const selectedColor = document.querySelector('.color-badge.selected');
     if (selectedColor) cue.color = selectedColor.dataset.color;
+    pushHistory();
     renderCueList(); updateNotesDisplay(); updateSelectedCueInfo();
 }
 
+function ensureCueMarkers() {
+    for (const cue of show.cues) {
+        if (!Array.isArray(cue.markers)) cue.markers = [];
+        cue.markers = cue.markers
+            .filter(marker => marker && Number.isFinite(Number(marker.time)) && Number(marker.time) >= 0)
+            .map(marker => ({ time: Number(marker.time), text: String(marker.text || '') }))
+            .sort((a, b) => a.time - b.time);
+    }
+}
+
+function renderTimedMarkers(cue) {
+    const container = document.getElementById('cueMarkers');
+    container.replaceChildren();
+    document.getElementById('btnAddMarker').disabled = showMode;
+    (cue.markers || []).forEach((marker, index) => {
+        const row = document.createElement('div');
+        row.className = 'marker-row';
+        const timeInput = document.createElement('input');
+        timeInput.type = 'number';
+        timeInput.min = '0';
+        timeInput.step = '0.1';
+        timeInput.value = marker.time;
+        timeInput.disabled = showMode;
+        timeInput.setAttribute('aria-label', `Marker ${index + 1} time in seconds`);
+        const textInput = document.createElement('input');
+        textInput.type = 'text';
+        textInput.value = marker.text;
+        textInput.disabled = showMode;
+        textInput.placeholder = 'Prompt or lyric';
+        textInput.setAttribute('aria-label', `Marker ${index + 1} text`);
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.title = `Remove marker ${index + 1}`;
+        removeButton.setAttribute('aria-label', `Remove marker ${index + 1}`);
+        removeButton.disabled = showMode;
+        removeButton.innerHTML = '<i class="fas fa-trash"></i>';
+
+        timeInput.addEventListener('change', () => {
+            const time = Number(timeInput.value);
+            if (!Number.isFinite(time) || time < 0) { showToast('MARKER TIME MUST BE ZERO OR MORE'); return; }
+            marker.time = time;
+            cue.markers.sort((a, b) => a.time - b.time);
+            pushHistory();
+            renderTimedMarkers(cue);
+        });
+        textInput.addEventListener('input', () => {
+            marker.text = textInput.value;
+            pushHistory();
+        });
+        removeButton.addEventListener('click', () => {
+            if (showMode) return;
+            cue.markers.splice(index, 1);
+            pushHistory();
+            renderTimedMarkers(cue);
+        });
+        row.append(timeInput, textInput, removeButton);
+        container.appendChild(row);
+    });
+}
+
+function addTimedMarker() {
+    if (showMode || selectedCueIndex < 0) return;
+    const cue = show.cues[selectedCueIndex];
+    if (!['audio', 'video'].includes(cue.type)) return;
+    const media = cue.type === 'audio' ? audioElements[selectedCueIndex] : videoElements[selectedCueIndex];
+    const time = runningCueIndex === selectedCueIndex && media && Number.isFinite(media.currentTime) ? media.currentTime : 0;
+    cue.markers = cue.markers || [];
+    cue.markers.push({ time, text: '' });
+    cue.markers.sort((a, b) => a.time - b.time);
+    pushHistory();
+    renderTimedMarkers(cue);
+}
+
 function updateGroupChildren() {
-    if (selectedCueIndex < 0) return;
+    if (showMode || selectedCueIndex < 0) return;
     const cueNumbers = document.getElementById('groupChildren').value
         .split(',')
         .map(value => value.trim())
@@ -827,6 +1024,167 @@ function updateNotesDisplay() {
     if (selectedCueIndex >= 0 && show.cues[selectedCueIndex].notes) {
         statusNotes.textContent = show.cues[selectedCueIndex].notes;
     } else { statusNotes.textContent = ''; }
+}
+
+function toggleShowMode() {
+    showMode = !showMode;
+    applyShowMode();
+    showToast(showMode ? 'SHOW MODE - EDITING LOCKED' : 'SHOW MODE OFF');
+}
+
+function applyShowMode() {
+    document.body.classList.toggle('show-mode', showMode);
+    document.getElementById('btnShowMode').setAttribute('aria-pressed', String(showMode));
+    document.getElementById('btnShowMode').innerHTML = `<i class="fas ${showMode ? 'fa-lock' : 'fa-lock-open'}"></i> ${showMode ? 'SHOW LOCKED' : 'SHOW MODE'}`;
+    ['btnNew', 'btnOpen', 'btnAddCue', 'btnDuplicate', 'btnImportMedia', 'btnDeleteCue', 'btnMoveUp', 'btnMoveDown', 'cueNumberInput', 'showName'].forEach(id => {
+        const control = document.getElementById(id);
+        if (control) control.disabled = showMode;
+    });
+    editorForm.querySelectorAll('input, select, textarea, button').forEach(control => {
+        control.disabled = showMode;
+    });
+    if (showMode) {
+        document.getElementById('btnUndo').disabled = true;
+        document.getElementById('btnRedo').disabled = true;
+    } else {
+        updateUndoRedoButtons();
+    }
+    document.getElementById('btnOutput').disabled = false;
+    document.getElementById('btnPrompter').disabled = !outputWindow || outputWindow.closed;
+    renderCueList();
+}
+
+function openOutputWindow() {
+    if (outputWindow && !outputWindow.closed) {
+        outputWindow.focus();
+        return;
+    }
+    outputWindow = window.open('', 'weblab-output', 'popup,width=1280,height=720');
+    if (!outputWindow) {
+        showToast('OUTPUT WINDOW BLOCKED - ALLOW POP-UPS');
+        return;
+    }
+    outputWindow.document.open();
+    outputWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WebCue Output</title><style>
+        *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;background:#000;color:#fff;font-family:Arial,sans-serif;overflow:hidden}
+        #outputVideo{position:absolute;inset:0;display:grid;place-items:center}#outputPrompt{position:absolute;left:5%;right:5%;bottom:7%;text-align:center;
+        color:#fff;font-size:clamp(28px,5vw,76px);font-weight:700;line-height:1.2;white-space:pre-wrap;text-shadow:0 2px 6px #000,0 0 18px #000}
+        #outputTitle{position:absolute;top:18px;left:22px;color:#ddd;font-size:14px;opacity:.72}
+        body.prompter{background:#101612}body.prompter #outputVideo{display:none}body.prompter #outputTitle{display:none}
+        body.prompter #outputPrompt{inset:8%;display:grid;place-items:center;font-size:clamp(36px,7vw,100px);text-shadow:none}
+        #outputEmpty{position:absolute;inset:0;display:grid;place-items:center;color:#87968a;font-size:18px;letter-spacing:.08em}
+    </style></head><body><main id="outputVideo"></main><div id="outputEmpty">WAITING FOR OUTPUT</div><div id="outputTitle"></div><div id="outputPrompt"></div></body></html>`);
+    outputWindow.document.close();
+    outputWindow.document.body.style.fontFamily = uiFontFamilies[prefs.fontFamily] || uiFontFamilies.inconsolata;
+    const child = outputWindow;
+    child.addEventListener('beforeunload', () => restoreVideoFromOutput(child), { once: true });
+    child.addEventListener('focus', () => { if (outputWindow === child) updateOutputDisplay(); });
+    lastOutputText = '';
+    lastOutputTitle = '';
+    document.getElementById('btnPrompter').disabled = false;
+    updateOutputDisplay();
+    child.focus();
+    showToast('OUTPUT WINDOW OPEN');
+}
+
+function setupOutputWindowTracking() {
+    window.addEventListener('beforeunload', () => {
+        if (outputWindow && !outputWindow.closed) outputWindow.close();
+    });
+}
+
+function getOutputElement(id) {
+    if (!outputWindow || outputWindow.closed) return null;
+    return outputWindow.document.getElementById(id);
+}
+
+function restoreVideoFromOutput(child) {
+    for (const [index, video] of Object.entries(videoElements)) {
+        if (video.ownerDocument !== document) document.adoptNode(video);
+        document.body.appendChild(video);
+        video.style.display = 'none';
+        video.style.position = 'static';
+        if (Number(index) === activeVideoIndex) {
+            video.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:999;';
+        }
+    }
+    if (outputWindow === child) outputWindow = null;
+    document.getElementById('btnPrompter').disabled = true;
+    lastOutputText = '';
+}
+
+function togglePrompterMode() {
+    if (!outputWindow || outputWindow.closed) {
+        showToast('OPEN OUTPUT FIRST');
+        return;
+    }
+    outputMode = outputMode === 'video' ? 'prompter' : 'video';
+    const button = document.getElementById('btnPrompter');
+    button.setAttribute('aria-pressed', String(outputMode === 'prompter'));
+    button.classList.toggle('show-mode-indicator', outputMode === 'prompter');
+    button.innerHTML = `<i class="fas ${outputMode === 'prompter' ? 'fa-display' : 'fa-align-left'}"></i> ${outputMode === 'prompter' ? 'VIDEO OUT' : 'PROMPTER'}`;
+    updateOutputDisplay();
+}
+
+function updateOutputDisplay(cue = null, text = '') {
+    if (!outputWindow || outputWindow.closed) return;
+    const outputVideo = getOutputElement('outputVideo');
+    const outputPrompt = getOutputElement('outputPrompt');
+    const outputTitle = getOutputElement('outputTitle');
+    const outputEmpty = getOutputElement('outputEmpty');
+    if (!outputVideo || !outputPrompt || !outputTitle || !outputEmpty) return;
+    outputWindow.document.body.classList.toggle('prompter', outputMode === 'prompter');
+
+    const video = activeVideoIndex >= 0 ? videoElements[activeVideoIndex] : null;
+    const displayCue = cue || (video ? show.cues[activeVideoIndex] : null);
+    const title = displayCue ? displayCue.name : 'WebCue Output';
+    if (title !== lastOutputTitle) {
+        outputTitle.textContent = title;
+        lastOutputTitle = title;
+    }
+    if (text !== lastOutputText) {
+        outputPrompt.textContent = text;
+        lastOutputText = text;
+    }
+    outputEmpty.style.display = displayCue ? 'none' : 'grid';
+    outputPrompt.style.display = text || outputMode === 'prompter' ? 'block' : 'none';
+    if (!text && outputMode === 'prompter') outputPrompt.textContent = 'Waiting for timed text';
+
+    for (const existingVideo of Object.values(videoElements)) existingVideo.style.display = 'none';
+    if (video) {
+        if (video.ownerDocument !== outputWindow.document) outputWindow.document.adoptNode(video);
+        if (video.parentElement !== outputVideo) outputVideo.appendChild(video);
+        video.style.cssText = `display:${outputMode === 'video' ? 'block' : 'none'};width:100%;height:100%;object-fit:contain;background:#000;`;
+    }
+}
+
+function getPlaybackTime(index, cue) {
+    if (cue.type === 'audio' && audioElements[index]) return audioElements[index].currentTime || 0;
+    if (cue.type === 'video' && videoElements[index]) return videoElements[index].currentTime || 0;
+    return Math.max(0, (Date.now() - startTime) / 1000);
+}
+
+function getCueClockDuration(index, cue) {
+    if (cue.duration > 0) return cue.duration;
+    const media = cue.type === 'audio' ? audioElements[index] : cue.type === 'video' ? videoElements[index] : null;
+    return media && Number.isFinite(media.duration) ? media.duration : 0;
+}
+
+function formatClock(seconds) {
+    const value = Math.max(0, Math.floor(seconds));
+    return `${Math.floor(value / 60).toString().padStart(2, '0')}:${(value % 60).toString().padStart(2, '0')}`;
+}
+
+function updateTimedOutput(cue, playbackTime) {
+    if (!cue || !Array.isArray(cue.markers)) {
+        updateOutputDisplay(null);
+        return;
+    }
+    const active = cue.markers
+        .filter(marker => Number(marker.time) <= playbackTime)
+        .sort((a, b) => a.time - b.time)
+        .pop();
+    updateOutputDisplay(cue, active ? active.text : '');
 }
 
 function goCue() {
@@ -954,12 +1312,12 @@ function fireSingle(index) {
 function playPreloadedAudio(index, cue) {
     const audio = audioElements[index];
     if (!audio) { showToast('NOT LOADED'); runningCueIndex = -1; renderCueList(); updateStatus(); return; }
-    audio.currentTime = 0; audio.volume = cue.volume / 100;
-    if (cue.loop) audio.loop = true;
+    audio.currentTime = 0; audio.volume = cue.volume / 100; audio.loop = Boolean(cue.loop);
     audio.play().catch(() => showToast('PLAY ERROR'));
     audio.onended = () => {
         if (!cue.loop) {
             runningCueIndex = -1; renderCueList(); updateStatus(); updateNotesDisplay();
+            updateOutputDisplay(null);
             if (prefs.autoAdvance && nextCueIndex < show.cues.length && nextCueIndex >= 0) setTimeout(goCue, 50);
         }
     };
@@ -968,13 +1326,22 @@ function playPreloadedAudio(index, cue) {
 function playPreloadedVideo(index, cue) {
     const video = videoElements[index];
     if (!video) { showToast('NOT LOADED'); runningCueIndex = -1; renderCueList(); updateStatus(); return; }
-    video.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:999;';
-    video.currentTime = 0; video.volume = cue.volume / 100;
+    activeVideoIndex = index;
+    if (outputWindow && !outputWindow.closed) {
+        updateOutputDisplay(cue, '');
+    } else {
+        if (video.ownerDocument !== document) document.adoptNode(video);
+        document.body.appendChild(video);
+        video.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:999;';
+    }
+    video.currentTime = 0; video.volume = cue.volume / 100; video.loop = Boolean(cue.loop);
     video.play().catch(() => showToast('PLAY ERROR'));
     video.onended = () => {
         if (!cue.loop) {
             video.style.display = 'none'; video.style.position = 'static';
+            if (activeVideoIndex === index) activeVideoIndex = -1;
             runningCueIndex = -1; renderCueList(); updateStatus();
+            updateOutputDisplay(null);
             if (prefs.autoAdvance && nextCueIndex < show.cues.length && nextCueIndex >= 0) setTimeout(goCue, 50);
         }
     };
@@ -1011,7 +1378,9 @@ function qlcBlackout() {
 function stopCue() {
     Object.values(audioElements).forEach(a => { a.pause(); a.currentTime = 0; });
     Object.values(videoElements).forEach(v => { v.pause(); v.style.display = 'none'; v.style.position = 'static'; });
+    activeVideoIndex = -1;
     runningCueIndex = -1; renderCueList(); updateStatus(); statusNotes.textContent = '';
+    updateOutputDisplay(null);
 }
 
 function panic() {
@@ -1062,10 +1431,11 @@ function renderCueList() {
 
         item.innerHTML = `<span class="cue-number">${String(index + 1).padStart(2, '0')}</span><span class="cue-type">${types[cue.type] || '?'}</span><span class="cue-name">${cue.name}${loopBadge}</span><span class="cue-desc">${desc}</span><span class="cue-duration">${durationStr}</span>`;
 
-        item.setAttribute('draggable', 'true');
+        item.setAttribute('draggable', showMode ? 'false' : 'true');
         item.dataset.index = index;
 
         item.addEventListener('dragstart', e => {
+            if (showMode) { e.preventDefault(); return; }
             e.dataTransfer.setData('text/plain', index);
             item.classList.add('dragging');
         });
@@ -1074,6 +1444,7 @@ function renderCueList() {
         item.addEventListener('dragleave', () => item.classList.remove('drag-over'));
         item.addEventListener('drop', e => {
             e.preventDefault(); item.classList.remove('drag-over');
+            if (showMode) return;
             const from = parseInt(e.dataTransfer.getData('text/plain'));
             const to = index;
             if (from !== to && from >= 0 && to >= 0) {
@@ -1141,6 +1512,7 @@ function loadCueIntoEditor() {
     document.getElementById('commandGroup').style.display = 'none';
     document.getElementById('qlcGroup').style.display = 'none';
     document.getElementById('groupChildrenGroup').style.display = 'none';
+    document.getElementById('cueMarkersGroup').style.display = ['audio', 'video'].includes(cue.type) ? 'block' : 'none';
     if (cue.type === 'audio' || cue.type === 'video') document.getElementById('fileGroup').style.display = 'block';
     else if (cue.type === 'command') document.getElementById('commandGroup').style.display = 'block';
     else if (cue.type === 'qlc') document.getElementById('qlcGroup').style.display = 'block';
@@ -1148,6 +1520,7 @@ function loadCueIntoEditor() {
 
     document.getElementById('cueLoop').closest('.form-row-inline').parentElement.style.display = (cue.type === 'audio' || cue.type === 'video') ? 'flex' : 'none';
     document.getElementById('cueCrossfade').closest('.form-row-inline').parentElement.style.display = (cue.type === 'audio') ? 'flex' : 'none';
+    renderTimedMarkers(cue);
 
     document.querySelectorAll('.color-badge').forEach(b => { b.classList.toggle('selected', b.dataset.color === cue.color); });
     updateNotesDisplay();
@@ -1160,52 +1533,59 @@ function saveToLocalStorage() { try { localStorage.setItem('webcue-show', JSON.s
 function loadFromLocalStorage() {
     try {
         const saved = localStorage.getItem('webcue-show');
-        if (saved) { show = JSON.parse(saved); showNameInput.value = show.name; history = [JSON.parse(JSON.stringify(show))]; historyIndex = 0; updateUndoRedoButtons(); }
+        if (saved) { show = JSON.parse(saved); ensureCueMarkers(); showNameInput.value = show.name; history = [JSON.parse(JSON.stringify(show))]; historyIndex = 0; updateUndoRedoButtons(); }
     } catch (e) {}
 }
 
 function newShow() {
+    if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
+    stopCue();
     show = { name: 'Untitled Show', cues: [] }; showNameInput.value = show.name;
     showJsonDownloaded = false;
     selectedCueIndex = -1; runningCueIndex = -1; nextCueIndex = 0; isLoaded = false; loadedCues.clear();
-    audioElements = {}; videoElements = {}; loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
+    audioElements = {}; videoElements = {}; activeVideoIndex = -1; loadDot.classList.remove('loaded'); loadText.textContent = 'NOT LOADED';
     history = [JSON.parse(JSON.stringify(show))]; historyIndex = 0; updateUndoRedoButtons();
     renderCueList(); loadCueIntoEditor(); saveToLocalStorage(); document.getElementById('newShowModal').classList.remove('active');
     showToast('NEW SHOW'); hideStartup();
 }
 
-function openShow() { document.getElementById('fileInput').click(); }
-function saveShow() { const blob = new Blob([JSON.stringify(show)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (show.name || 'show') + '.json'; a.click(); showJsonDownloaded = true; setTimeout(() => URL.revokeObjectURL(a.href), 1000); showToast('SHOW SAVED'); }
+function openShow() {
+    if (showMode) { showToast('EXIT SHOW MODE TO EDIT CUES'); return; }
+    document.getElementById('fileInput').click();
+}
+function saveShow() { const blob = new Blob([JSON.stringify(show)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = (show.name || 'show') + '.json'; a.click(); showToast('SHOW SAVED'); }
 function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 1800); }
 
 setInterval(() => {
     if (runningCueIndex >= 0) {
         const cue = show.cues[runningCueIndex];
-        const e = (Date.now() - startTime) / 1000;
-        statusTime.textContent = `${Math.floor(e / 60).toString().padStart(2, '0')}:${Math.floor(e % 60).toString().padStart(2, '0')}.${Math.floor((e % 1) * 100).toString().padStart(2, '0')}`;
+        const e = cue ? getPlaybackTime(runningCueIndex, cue) : 0;
+        statusTime.textContent = formatClock(e);
 
-        if (cue && cue.duration > 0) {
-            const remaining = Math.max(0, cue.duration - e);
-            countdownDisplay.textContent = `-${Math.floor(remaining / 60).toString().padStart(2, '0')}:${Math.floor(remaining % 60).toString().padStart(2, '0')}`;
-            const progress = Math.min((e / cue.duration) * 100, 100);
+        const duration = cue ? getCueClockDuration(runningCueIndex, cue) : 0;
+        if (duration > 0) {
+            const remaining = Math.max(0, duration - e);
+            countdownDisplay.textContent = formatClock(remaining);
+            const progress = Math.min((e / duration) * 100, 100);
             const runningItems = cueList.querySelectorAll('.cue-item.running');
             runningItems.forEach(item => {
-                const oldBar = item.querySelector('.progress-bar');
-                if (oldBar) oldBar.remove();
-                const bar = document.createElement('div');
-                bar.className = 'progress-bar';
-                bar.style.cssText = `position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:0.25;z-index:0;width:${progress}%;transition:width 0.1s linear;`;
-                item.appendChild(bar);
+                let bar = item.querySelector('.progress-bar');
+                if (!bar) {
+                    bar = document.createElement('div');
+                    bar.className = 'progress-bar';
+                    bar.style.cssText = 'position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:0.25;z-index:0;transition:width 0.1s linear;';
+                    item.appendChild(bar);
+                }
+                bar.style.width = `${progress}%`;
             });
         } else {
-            countdownDisplay.textContent = '';
+            countdownDisplay.textContent = '--:--';
         }
-
-        const showElapsed = Date.now() - startTime;
-        if (show._showStart) showElapsed = Date.now() - show._showStart;
+        updateTimedOutput(cue, e);
     } else {
-        statusTime.textContent = '00:00.00';
-        countdownDisplay.textContent = '';
+        statusTime.textContent = '00:00';
+        countdownDisplay.textContent = '--:--';
+        updateOutputDisplay(null);
     }
 }, 50);
 
