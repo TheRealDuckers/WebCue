@@ -8,7 +8,7 @@ let audioElements = {};
 let videoElements = {};
 let fileStore = {};
 let startTime = 0;
-let prefs = { spaceFiresNext: true, autoAdvance: false, autoSave: true, defaultCrossfade: false, qlcUrl: '', oscHost: '', oscPort: 0, mobileView: false, midiNote: 36, midiStop: 44, midiPrevious: null, midiNext: null, midiFade: null, midiPanic: null, wsRemote: false, wsPort: 8080, compactMode: false, theme: 'green' };
+let prefs = { spaceFiresNext: true, autoAdvance: false, autoSave: true, defaultCrossfade: false, qlcUrl: '', oscHost: '', oscPort: 0, mobileView: false, midiNote: 36, midiStop: 44, midiPrevious: null, midiNext: null, midiFade: null, midiPanic: null, wsRemote: false, wsPort: 8080, compactMode: false, showModeCompact: false, theme: 'green' };
 let deferredPrompt = null;
 let showMode = false;
 let midiAccess = null;
@@ -194,6 +194,7 @@ function loadPrefs() {
     document.getElementById('settingOscPort').value = prefs.oscPort || 8000;
     document.getElementById('settingMobileView').checked = prefs.mobileView || false;
     document.getElementById('settingCompactMode').checked = prefs.compactMode || false;
+    document.getElementById('settingShowModeCompact').checked = prefs.showModeCompact || false;
     document.getElementById('settingTheme').value = prefs.theme || 'green';
     document.getElementById('settingFontFamily').value = prefs.fontFamily;
     document.getElementById('settingMidiNote').value = prefs.midiNote ?? 36;
@@ -225,6 +226,7 @@ function savePrefs() {
     prefs.oscPort = parseInt(document.getElementById('settingOscPort').value) || 8000;
     prefs.mobileView = document.getElementById('settingMobileView').checked;
     prefs.compactMode = document.getElementById('settingCompactMode').checked;
+    prefs.showModeCompact = document.getElementById('settingShowModeCompact').checked;
     prefs.theme = document.getElementById('settingTheme').value;
     prefs.fontFamily = uiFontFamilies[document.getElementById('settingFontFamily').value] ? document.getElementById('settingFontFamily').value : 'inconsolata';
     const readMidiNote = id => {
@@ -244,6 +246,7 @@ function savePrefs() {
     applyTheme();
     applyCompactMode();
     applyFontFamily();
+    applyShowMode();
     if (prefs.wsRemote) setupWebSocket(); else if (wsServer) { wsServer.close(); wsServer = null; }
     showToast('SETTINGS SAVED');
 }
@@ -1034,6 +1037,7 @@ function toggleShowMode() {
 
 function applyShowMode() {
     document.body.classList.toggle('show-mode', showMode);
+    document.body.classList.toggle('show-mode-compact', showMode && prefs.showModeCompact);
     document.getElementById('btnShowMode').setAttribute('aria-pressed', String(showMode));
     document.getElementById('btnShowMode').innerHTML = `<i class="fas ${showMode ? 'fa-lock' : 'fa-lock-open'}"></i> ${showMode ? 'SHOW LOCKED' : 'SHOW MODE'}`;
     ['btnNew', 'btnOpen', 'btnAddCue', 'btnDuplicate', 'btnImportMedia', 'btnDeleteCue', 'btnMoveUp', 'btnMoveDown', 'cueNumberInput', 'showName'].forEach(id => {

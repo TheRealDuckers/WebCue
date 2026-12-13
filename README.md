@@ -56,6 +56,7 @@ On an audio or video cue, add timed text markers in the cue editor. **OUTPUT** o
 
 - Use GO, preview, stop, fade, and panic controls.
 - See the playing cue highlighted separately from the next or selected cue.
+- In Settings, enable **Show Mode: hide clocks and shrink buttons** to make more room for cue text during a performance.
 - Choose optional auto-advance, auto-save, themes, and compact layout.
 - Install WebCue as a progressive web app and open its cached app files offline.
 
